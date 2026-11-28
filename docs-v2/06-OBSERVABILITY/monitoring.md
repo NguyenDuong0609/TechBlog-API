@@ -1,4 +1,4 @@
-# Giám sát & Monitoring
+﻿# Giám sát & Monitoring
 
 Tài liệu chi tiết về hệ thống giám sát sức khỏe (Health checks), hiệu năng (Metrics), và trực quan hóa (Grafana Dashboards) cho cả môi trường Development và Production.
 
@@ -40,7 +40,7 @@ Dự án NestJS Base được trang bị một hệ sinh thái giám sát hoàn 
 
 | Thành phần | Vai trò | Port (Dev) | Port (Prod) |
 |---|---|---|---|
-| **NestJS API** | Ứng dụng chính, phát sinh logs (Pino JSON) và metrics | `3317` (Dev .env) | `3000` |
+| **NestJS API** | Ứng dụng chính, phát sinh logs (Pino JSON) và metrics | `3000` (Dev .env) | `3000` |
 | **Prometheus** | Thu thập và lưu trữ time-series metrics từ `/metrics` và `redis-exporter` | `9090` | Internal |
 | **Redis Exporter** | Thu thập metrics RAM, CPU, lệnh Redis và keyspace | `9121` (container) | Internal |
 | **RedisInsight** | Web UI trực quan hóa quản lý key, namespace cache và Redis CLI | `5540` | `5540` (profile `redis-ui`) |

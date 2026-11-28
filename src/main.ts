@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { configSwagger } from '@configs/api-docs.config';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { json, urlencoded } from 'express';
 import { join } from 'path';
 import helmet from 'helmet';
 import { Logger as PinoLogger } from 'nestjs-pino';
@@ -13,6 +14,8 @@ async function bootstrap() {
 	const app = await NestFactory.create<NestExpressApplication>(AppModule, {
 		bufferLogs: true,
 	});
+	app.use(json({ limit: '2mb' }));
+	app.use(urlencoded({ extended: true, limit: '2mb' }));
 	const logger = app.get(PinoLogger);
 	app.useLogger(logger);
 	const config_service = app.get(ConfigService);

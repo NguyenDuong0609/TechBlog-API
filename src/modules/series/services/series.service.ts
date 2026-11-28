@@ -84,6 +84,15 @@ export class SeriesService {
 		});
 	}
 
+	async findAll(options?: { skip?: number; take?: number }): Promise<[Series[], number]> {
+		return this.seriesRepo.findAndCount({
+			skip: options?.skip ?? 0,
+			take: options?.take ?? 10,
+			order: { created_at: 'DESC' },
+			relations: ['author'],
+		});
+	}
+
 	async findBySlug(slug: string) {
 		const series = await this.seriesRepo
 			.createQueryBuilder('series')

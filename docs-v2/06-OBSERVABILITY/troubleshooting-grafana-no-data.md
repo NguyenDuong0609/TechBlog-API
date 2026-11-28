@@ -1,4 +1,4 @@
-# Troubleshooting Grafana "No Data" Issues
+﻿# Troubleshooting Grafana "No Data" Issues
 
 Khi build lại môi trường dev/production và Grafana báo "no data" trong dashboard, hãy kiểm tra theo các bước sau:
 
@@ -14,7 +14,7 @@ curl http://localhost:9090
 curl http://localhost:9090/api/v1/targets
 
 # Kiểm tra metrics từ API
-curl http://localhost:3317/metrics
+curl http://localhost:3000/metrics
 ```
 
 **Expected output:**
@@ -45,7 +45,7 @@ curl http://localhost:3100/loki/api/v1/label/job/values
 
 ```bash
 # Kiểm tra API có export metrics không
-curl http://localhost:3317/metrics
+curl http://localhost:3000/metrics
 ```
 
 **Nếu metrics không xuất hiện:**
@@ -176,7 +176,7 @@ app_queue_jobs
 
 ```bash
 # Từ Prometheus container, kiểm tra kết nối đến API
-docker exec <prometheus-container> wget -O- http://api:3317/metrics
+docker exec <prometheus-container> wget -O- http://api:3000/metrics
 
 # Từ Grafana container, kiểm tra kết nối đến Prometheus
 docker exec <grafana-container> wget -O- http://prometheus:9090/api/v1/targets
@@ -207,7 +207,7 @@ docker exec <grafana-container> wget -O- http://loki:3100/ready
 **Cause:** Metric names trong dashboard khác với actual metrics
 
 **Solution:**
-1. Truy cập `http://localhost:3317/metrics` để xem actual metrics
+1. Truy cập `http://localhost:3000/metrics` để xem actual metrics
 2. Cập nhật dashboard queries để khớp
 3. Sử dụng Prometheus UI để test queries: `http://localhost:9090/graph`
 
@@ -251,8 +251,8 @@ services:
 ### Before Checking Grafana
 
 - [ ] All containers running: `docker compose ps`
-- [ ] API healthy: `curl http://localhost:3317/health/ready`
-- [ ] Metrics endpoint accessible: `curl http://localhost:3317/metrics`
+- [ ] API healthy: `curl http://localhost:3000/health/ready`
+- [ ] Metrics endpoint accessible: `curl http://localhost:3000/metrics`
 - [ ] Prometheus scraping API: `curl http://localhost:9090/api/v1/targets`
 - [ ] Loki ready: `curl http://localhost:3100/ready`
 - [ ] Alloy running and no errors: `docker logs <alloy-container>`
@@ -295,7 +295,7 @@ echo "Checking Prometheus targets..."
 curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'
 
 echo "Checking API metrics..."
-curl -s http://localhost:3317/metrics | head -20
+curl -s http://localhost:3000/metrics | head -20
 
 echo "Checking Loki readiness..."
 curl -s http://localhost:3100/ready

@@ -113,22 +113,22 @@ export class PostsController {
 		return this.postsService.generateSitemapXml();
 	}
 
-	// 7. PUBLIC DETAIL BY SLUG
+	// 7. PUBLIC DETAIL BY SLUG OR ID
 	@Get(':slug')
 	@ApiOperation({
-		summary: 'Get post detail by slug (Public) + increments viewCount',
+		summary: 'Get post detail by slug or ID (Public) + increments viewCount',
 	})
 	@ApiParam({
 		name: 'slug',
 		example: 'building-scalable-realtime-apis-with-nestjs',
 	})
 	async findBySlug(@Param('slug') slug: string) {
-		return this.postsService.findBySlug(slug);
+		return this.postsService.findByIdOrSlug(slug);
 	}
 
 	// 8. CREATE POST
 	@Post()
-	@Throttle({ default: { limit: 5, ttl: 3600000 } })
+	@Throttle({ default: { limit: 100, ttl: 60000 } })
 	@ApiBearerAuth('token')
 	@UseGuards(JwtAccessTokenGuard, RolesGuard)
 	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)

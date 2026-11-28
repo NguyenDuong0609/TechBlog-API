@@ -74,6 +74,13 @@ export class CreateUserDto {
 
 ## Postman Collection
 
+> [!IMPORTANT]
+> Dự án có **2 bộ Postman files**:
+> - `postman_blog_technical_collection.json` + `postman_blog_technical_environment.json` → **Dùng file này** (đầy đủ sample data, auto token capture, tất cả Phase 1–4)
+> - File cũ `postman_collection.json` / `postman_environment.json` đã **bị xóa** (auto-generated từ Swagger, thiếu sample data)
+>
+> Xem hướng dẫn import chi tiết tại [POSTMAN_GUIDE.md](../../POSTMAN_GUIDE.md).
+
 ### Generate Collection
 
 ```bash

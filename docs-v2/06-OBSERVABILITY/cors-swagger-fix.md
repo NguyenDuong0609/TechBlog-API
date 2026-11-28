@@ -1,10 +1,10 @@
-# CORS Error Fix for Swagger UI
+﻿# CORS Error Fix for Swagger UI
 
 Khi test API trong Swagger UI gặp lỗi "Failed to fetch" với CORS error.
 
 ## Nguyên nhân
 
-Swagger UI chạy trên `http://localhost:3317` (cùng port với API) nhưng CORS chỉ được cấu hình cho `http://localhost:4200` (frontend).
+Swagger UI chạy trên `http://localhost:3000` (cùng port với API) nhưng CORS chỉ được cấu hình cho `http://localhost:4200` (frontend).
 
 ## Giải pháp
 
@@ -15,7 +15,7 @@ Swagger UI chạy trên `http://localhost:3317` (cùng port với API) nhưng CO
 CORS_ORIGINS=http://localhost:4200
 
 # Sau
-CORS_ORIGINS=http://localhost:4200,http://localhost:3317
+CORS_ORIGINS=http://localhost:4200,http://localhost:3000
 ```
 
 ## Cách áp dụng
@@ -41,7 +41,7 @@ Sau đó:
 docker compose --env-file .env.dev -f docker-compose.dev.yml restart api
 
 # Chờ 30-60 giây để API khởi động
-curl http://localhost:3317/health/ready
+curl http://localhost:3000/health/ready
 ```
 
 ## Nếu API container không khởi động được
@@ -88,16 +88,16 @@ cors: {
 
 ```env
 # Local development
-CORS_ORIGINS=http://localhost:4200,http://localhost:3317,http://localhost:3000
+CORS_ORIGINS=http://localhost:4200,http://localhost:3000,http://localhost:3000
 
 # Nếu dùng port khác
-CORS_ORIGINS=http://localhost:4200,http://localhost:3317,http://localhost:3000,http://localhost:PORT
+CORS_ORIGINS=http://localhost:4200,http://localhost:3000,http://localhost:3000,http://localhost:PORT
 ```
 
 ## Testing sau khi fix
 
 ### 1. Test Swagger UI
-- Mở http://localhost:3317/api-docs (hoặc port tương ứng)
+- Mở http://localhost:3000/api-docs (hoặc port tương ứng)
 - Login với credentials trong .env.dev
 - Test một endpoint (ví dụ `/topics`)
 - Không nên còn lỗi CORS
@@ -105,22 +105,22 @@ CORS_ORIGINS=http://localhost:4200,http://localhost:3317,http://localhost:3000,h
 ### 2. Test với curl
 ```bash
 # Test health endpoint
-curl http://localhost:3317/health/ready
+curl http://localhost:3000/health/ready
 
 # Test với origin header
-curl -H "Origin: http://localhost:3317" \
+curl -H "Origin: http://localhost:3000" \
      -H "Access-Control-Request-Method: GET" \
-     -X OPTIONS http://localhost:3317/topics
+     -X OPTIONS http://localhost:3000/topics
 ```
 
 ### 3. Kiểm tra CORS headers
 ```bash
-curl -I http://localhost:3317/topics
+curl -I http://localhost:3000/topics
 ```
 
 Expected headers:
 ```
-Access-Control-Allow-Origin: http://localhost:3317
+Access-Control-Allow-Origin: http://localhost:3000
 Access-Control-Allow-Credentials: true
 ```
 
@@ -172,7 +172,7 @@ Không nên use wildcard `*` vì:
    ```
 
 3. **Access Swagger**
-   - URL: http://localhost:3317/api-docs
+   - URL: http://localhost:3000/api-docs
    - Login với credentials trên
 
 ## Document liên quan

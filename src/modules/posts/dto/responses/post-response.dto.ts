@@ -50,8 +50,11 @@ export class PostResponseDto {
 	@ApiProperty({ example: 'building-scalable-realtime-apis-with-nestjs' })
 	slug: string;
 
-	@ApiPropertyOptional({ example: 'Detailed technical guide...' })
-	content?: string;
+	@ApiPropertyOptional({
+		example: { type: 'doc', content: [] },
+		description: 'TipTap JSON content document',
+	})
+	content?: Record<string, any> | string;
 
 	@ApiPropertyOptional({ example: 'A deep dive into NestJS WebSockets...' })
 	excerpt?: string;

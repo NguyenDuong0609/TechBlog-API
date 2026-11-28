@@ -129,6 +129,16 @@ export class FollowsController {
 		return { success: true, message: 'Followed category successfully' };
 	}
 
+	@Post('categories/:id/subscribe')
+	@ApiOperation({ summary: 'Subscribe to a category (alias for follow)' })
+	@ApiParam({ name: 'id', description: 'Category UUID' })
+	async subscribeCategory(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Req() request: RequestWithUser,
+	) {
+		return this.followCategory(id, request);
+	}
+
 	// 7. Unfollow Category
 	@Delete('categories/:id/follow')
 	@ApiOperation({ summary: 'Unfollow a category' })
@@ -139,6 +149,16 @@ export class FollowsController {
 	) {
 		await this.followsService.unfollowCategory(request.user.id, id);
 		return { success: true, message: 'Unfollowed category successfully' };
+	}
+
+	@Delete('categories/:id/subscribe')
+	@ApiOperation({ summary: 'Unsubscribe from a category (alias for unfollow)' })
+	@ApiParam({ name: 'id', description: 'Category UUID' })
+	async unsubscribeCategory(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Req() request: RequestWithUser,
+	) {
+		return this.unfollowCategory(id, request);
 	}
 
 	// 8. Check if following category
@@ -153,7 +173,17 @@ export class FollowsController {
 			request.user.id,
 			id,
 		);
-		return { isFollowing };
+		return { isFollowing, isSubscribed: isFollowing };
+	}
+
+	@Get('categories/:id/is-subscribed')
+	@ApiOperation({ summary: 'Check if current user is subscribed to this category (alias)' })
+	@ApiParam({ name: 'id', description: 'Category UUID' })
+	async isSubscribedCategory(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Req() request: RequestWithUser,
+	) {
+		return this.isFollowingCategory(id, request);
 	}
 
 	// 9. Get followed categories

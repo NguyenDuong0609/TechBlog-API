@@ -31,6 +31,7 @@ export class TagRepository
 	async checkSlugExists(slug: string, excludeId?: string): Promise<boolean> {
 		const query = this.tagRepository
 			.createQueryBuilder('tag')
+			.withDeleted()
 			.where('tag.slug = :slug', { slug });
 
 		if (excludeId) {

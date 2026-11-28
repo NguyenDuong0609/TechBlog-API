@@ -21,7 +21,7 @@ export class AddSeriesPostDto {
 }
 
 export class ReorderSeriesPostsDto {
-	@ApiProperty({
+	@ApiPropertyOptional({
 		example: [
 			'c3f68744-8d48-43bf-939e-4e6ad9d7e35b',
 			'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
@@ -29,7 +29,18 @@ export class ReorderSeriesPostsDto {
 		description: 'Ordered array of post UUIDs in sequence',
 		type: [String],
 	})
-	@IsNotEmpty()
-	orderedPostIds: string[];
+	@IsOptional()
+	orderedPostIds?: string[];
+
+	@ApiPropertyOptional({
+		example: [
+			'c3f68744-8d48-43bf-939e-4e6ad9d7e35b',
+			'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+		],
+		description: 'Ordered array of post UUIDs in sequence',
+		type: [String],
+	})
+	@IsOptional()
+	postIds?: string[];
 }
 

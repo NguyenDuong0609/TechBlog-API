@@ -8,6 +8,8 @@ import {
 	ParseUUIDPipe,
 	Patch,
 	Post,
+	Put,
+	Query,
 	Req,
 	UseGuards,
 	UseInterceptors,
@@ -17,6 +19,7 @@ import {
 	ApiBody,
 	ApiOperation,
 	ApiParam,
+	ApiQuery,
 	ApiTags,
 } from '@nestjs/swagger';
 import { SeriesService } from '../services/series.service';
@@ -38,6 +41,22 @@ import { RequestWithUser } from 'src/types/requests.type';
 @UseInterceptors(ClassSerializerInterceptor)
 export class SeriesController {
 	constructor(private readonly seriesService: SeriesService) {}
+
+	// 0. Public: List all series
+	@Get()
+	@ApiOperation({ summary: 'Get all series (Public)' })
+	@ApiQuery({ name: 'offset', required: false, type: Number })
+	@ApiQuery({ name: 'limit', required: false, type: Number })
+	async findAll(
+		@Query('offset') offset = 0,
+		@Query('limit') limit = 10,
+	) {
+		const [items, total] = await this.seriesService.findAll({
+			skip: Number(offset) || 0,
+			take: Number(limit) || 10,
+		});
+		return { items, total };
+	}
 
 	// 1. Author: List my series
 	@Get('my')
@@ -172,12 +191,43 @@ export class SeriesController {
 		@Body() body: ReorderSeriesPostsDto,
 		@Req() request: RequestWithUser,
 	) {
+		const postIds = body.orderedPostIds || body.postIds || [];
 		await this.seriesService.reorderPosts(
 			id,
-			body.orderedPostIds,
+			postIds,
 			request.user,
 		);
 		return { success: true };
+	}
+
+	@Put(':id/reorder')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)
+	@ApiOperation({ summary: 'Reorder posts in series (PUT alias)' })
+	@ApiParam({ name: 'id', description: 'Series UUID' })
+	@ApiBody({ type: ReorderSeriesPostsDto })
+	async reorderPostsLegacy(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body() body: ReorderSeriesPostsDto,
+		@Req() request: RequestWithUser,
+	) {
+		return this.reorderPosts(id, body, request);
+	}
+
+	@Patch(':id/reorder')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)
+	@ApiOperation({ summary: 'Reorder posts in series (PATCH alias)' })
+	@ApiParam({ name: 'id', description: 'Series UUID' })
+	@ApiBody({ type: ReorderSeriesPostsDto })
+	async reorderPostsPatch(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body() body: ReorderSeriesPostsDto,
+		@Req() request: RequestWithUser,
+	) {
+		return this.reorderPosts(id, body, request);
 	}
 }
 

@@ -231,6 +231,19 @@ export class CommentsController {
 		return this.commentsService.hide(id, adminId, body.reason);
 	}
 
+	@Patch(':id/hide')
+	@UseGuards(RolesGuard)
+	@Roles(USER_ROLE.ADMIN)
+	@ApiOperation({ summary: 'Admin hide a comment (PATCH alias)' })
+	@ApiParam({ name: 'id', description: 'Comment UUID' })
+	async hideCommentPatch(
+		@Param('id') id: string,
+		@Body() body: HideCommentDto,
+		@CurrentUserId() adminId: string,
+	) {
+		return this.hideComment(id, body, adminId);
+	}
+
 	@Post(':id/unhide')
 	@UseGuards(RolesGuard)
 	@Roles(USER_ROLE.ADMIN)
@@ -241,5 +254,17 @@ export class CommentsController {
 		@CurrentUserId() adminId: string,
 	) {
 		return this.commentsService.unhide(id, adminId);
+	}
+
+	@Patch(':id/unhide')
+	@UseGuards(RolesGuard)
+	@Roles(USER_ROLE.ADMIN)
+	@ApiOperation({ summary: 'Admin unhide a comment (PATCH alias)' })
+	@ApiParam({ name: 'id', description: 'Comment UUID' })
+	async unhideCommentPatch(
+		@Param('id') id: string,
+		@CurrentUserId() adminId: string,
+	) {
+		return this.unhideComment(id, adminId);
 	}
 }

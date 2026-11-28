@@ -33,6 +33,7 @@ export class PostRepository
 	async checkSlugExists(slug: string, excludeId?: string): Promise<boolean> {
 		const query = this.postRepository
 			.createQueryBuilder('post')
+			.withDeleted()
 			.where('post.slug = :slug', { slug });
 
 		if (excludeId) {
@@ -111,7 +112,7 @@ export class PostRepository
 		}
 		if (query.search) {
 			qb.andWhere(
-				'(LOWER(post.title) LIKE LOWER(:search) OR LOWER(post.content) LIKE LOWER(:search))',
+				'(LOWER(post.title) LIKE LOWER(:search) OR LOWER(post.content::text) LIKE LOWER(:search))',
 				{ search: `%${query.search.trim()}%` },
 			);
 		}
@@ -189,7 +190,7 @@ export class PostRepository
 		}
 		if (query.search) {
 			qb.andWhere(
-				'(LOWER(post.title) LIKE LOWER(:search) OR LOWER(post.excerpt) LIKE LOWER(:search) OR LOWER(post.content) LIKE LOWER(:search))',
+				'(LOWER(post.title) LIKE LOWER(:search) OR LOWER(post.excerpt) LIKE LOWER(:search) OR LOWER(post.content::text) LIKE LOWER(:search))',
 				{ search: `%${query.search.trim()}%` },
 			);
 		}

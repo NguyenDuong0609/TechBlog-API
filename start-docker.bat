@@ -32,7 +32,7 @@ docker compose --env-file .env.dev -f docker-compose.dev.yml --profile monitorin
 
 echo.
 echo Step 6: Testing API health endpoint...
-curl http://localhost:3317/health/live
+curl http://localhost:3000/health/live
 
 echo.
 echo ===================================
@@ -40,13 +40,17 @@ echo   Setup Complete!
 echo ===================================
 echo.
 echo Services running:
-echo - API:          http://localhost:3317
-echo - Swagger:      http://localhost:3317/api-docs
-echo - PostgreSQL:   localhost:3533
+echo - API:          http://localhost:3000
+echo - Swagger:      http://localhost:3000/api-docs
+echo - PostgreSQL:   localhost:5433
 echo - Redis:        localhost:6379
 echo - RedisInsight: http://localhost:5540  (Visual Redis Cache UI)
 echo - Grafana:      http://localhost:3001  (admin / see GRAFANA_ADMIN_PASSWORD in .env.dev)
 echo - Prometheus:   http://localhost:9090  (internal)
+echo.
+echo Database da duoc tu dong Migrate va Seed tai khoan:
+echo - Admin:  admin@example.com / ExamplePass123!
+echo - Author: author_test@example.com / Password123!
 echo.
 echo Grafana Dashboards (pre-configured):
 echo - NestJS API Metrics

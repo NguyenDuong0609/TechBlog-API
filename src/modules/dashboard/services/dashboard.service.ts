@@ -50,6 +50,15 @@ export class DashboardService {
 		);
 	}
 
+	async getTopPosts(limit = 5) {
+		return this.postRepo.find({
+			where: { status: PostStatus.PUBLISHED },
+			order: { viewCount: 'DESC' },
+			take: limit,
+			relations: ['author', 'category'],
+		});
+	}
+
 	private async getAuthorStats(authorId: string) {
 		const totalPosts = await this.postRepo.count({
 			where: { authorId },

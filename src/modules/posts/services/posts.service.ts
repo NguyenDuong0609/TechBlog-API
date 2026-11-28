@@ -606,6 +606,23 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		return post;
 	}
 
+	async findByIdOrSlug(identifier: string): Promise<Post> {
+		const isUUID =
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+				identifier,
+			);
+		if (isUUID) {
+			const post = await this.postsRepository.findOneById(identifier, {
+				relations: ['category', 'tags'],
+			});
+			if (post && post.status === PostStatus.PUBLISHED) {
+				this.postsRepository.incrementView(post.id).catch(() => {});
+				return post;
+			}
+		}
+		return this.findBySlug(identifier);
+	}
+
 	async findMyPosts(
 		authorId: string,
 		query: QueryPostDto,

@@ -73,15 +73,15 @@ export class CategoriesController {
 
 	@Get(':slug')
 	@ApiOperation({
-		summary: 'Get category detail by slug (Public)',
+		summary: 'Get category detail by slug or UUID (Public)',
 	})
 	@ApiParam({
 		name: 'slug',
 		example: 'backend-development',
-		description: 'Category slug',
+		description: 'Category slug or UUID',
 	})
 	async findBySlug(@Param('slug') slug: string) {
-		return this.categoriesService.findBySlug(slug);
+		return this.categoriesService.findByIdOrSlug(slug);
 	}
 
 	@Post()

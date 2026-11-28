@@ -1,4 +1,4 @@
-# Tài liệu Kỹ thuật - NestJS Base Project
+﻿# Tài liệu Kỹ thuật - NestJS Base Project
 
 Tài liệu kỹ thuật toàn diện cho dự án NestJS Base, được tổ chức theo cấu trúc rõ ràng để người mới có thể nhanh chóng hiểu build/deploy/code, chức năng, API, cấu hình và kiến trúc hệ thống.
 
@@ -12,7 +12,8 @@ docs-v2/
 │   ├── local-development.md              # Hướng dẫn phát triển local
 │   ├── docker-setup.md                  # Thiết lập Docker
 │   ├── production-deploy.md             # Triển khai production
-│   └── ci-cd-pipeline.md                # Pipeline CI/CD
+│   ├── ci-cd-pipeline.md                # Pipeline CI/CD
+│   └── troubleshooting-docker-rebuild.md # Khắc phục sự cố Docker Rebuild
 ├── 02-CODE-CHUC-NANG/                   # Code & Structure
 │   ├── README.md                        # Tổng quan code structure
 │   ├── architecture.md                  # Kiến trúc hệ thống
@@ -80,7 +81,6 @@ Xem [Hướng dẫn phát triển local](01-BUILD-DEPLOY/local-development.md) �
 
 ## Chú ý
 
-- Tài liệu cũ nằm trong thư mục `docs/` (không xóa, chỉ tham khảo)
-- Tài liệu mới trong `docs-v2/` là tài liệu chính
+- Thư mục `docs-v2/` là tài liệu chính thức của toàn bộ dự án
 - Nếu có khác biệt giữa tài liệu cũ và mới, ưu tiên tài liệu mới
 - Swagger/OpenAPI luôn là nguồn sự thật cho API schema

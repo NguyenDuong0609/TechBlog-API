@@ -1,336 +1,115 @@
-# Hướng dẫn phát triển Local
+# Hướng Dẫn Phát Triển Local (Local Development)
 
-Hướng dẫn chi tiết để thiết lập và chạy dự án trên máy local cho mục đích phát triển.
+Hướng dẫn thiết lập và chạy dự án NestJS Blog Technical Platform trên máy phát triển local.
 
-## Yêu cầu
+---
 
-- Node.js >= 24.15.0
-- npm (đi kèm Node.js)
-- Docker Desktop/Engine (Docker Compose v2)
-- Git
+## 1. Yêu Cầu Môi Trường
+- **Node.js**: >= 24.15.0
+- **Docker Desktop** (hỗ trợ Docker Compose v2)
+- **Git**
 
-## 1. Cài đặt dependencies
+---
+
+## 2. Cài Đặt & Cấu Hình Ban Đầu
 
 ```powershell
-# Clone repository
-git clone <repository-url>
-cd <project-directory>
-
-# Cài đặt dependencies
+# 1. Cài đặt thư viện
 npm ci
-```
 
-## 2. Cấu hình môi trường
-
-```powershell
-# Copy file môi trường mẫu
+# 2. Tạo file cấu hình môi trường từ mẫu
 Copy-Item .env.example .env.dev
 ```
 
-Chỉnh sửa `.env.dev` với các giá trị sau:
+> [!NOTE]
+> File `.env.dev` đã được cấu hình sẵn các giá trị mặc định cho local:
+> - Port API: `3000`
+> - Port PostgreSQL exposed: `5433` (DB: `nestjs_boilerplate`, User: `postgres`, Pass: `BlogTechnical`)
+> - Port Redis exposed: `6379` (Pass: `BlogTechnical`)
 
-### Bắt buộc thay đổi
+---
 
-```env
-# Database credentials
-DB_PASSWORD=your-local-password-here
+## 3. Khởi Chạy Môi Trường Phát Triển
 
-# JWT secrets (phải ngẫu nhiên, ít nhất 32 ký tự)
-JWT_ACCESS_TOKEN_SECRET=<generate-random-64-char>
-JWT_REFRESH_TOKEN_SECRET=<generate-another-random-64-char>
+Bạn có thể chọn **1 trong 2 cách** tùy nhu cầu:
 
-# Frontend URL
-FRONTEND_URL=http://localhost:4200
-CORS_ORIGINS=http://localhost:4200
-```
-
-### Tạo JWT secrets ngẫu nhiên
+### Cách A: Chạy Full Docker (Đơn giản nhất, không cần cài DB/Redis trên máy)
+Docker Compose sẽ khởi chạy API, PostgreSQL, Redis và **tự động chạy migration + seed tài khoản**:
 
 ```powershell
-# Chạy lệnh này 2 lần để tạo 2 secret khác nhau
-node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+# Khởi động ngầm tất cả dịch vụ
+docker compose --env-file ./.env.dev -f docker-compose.dev.yml up -d
+
+# Xem log API
+docker compose -f docker-compose.dev.yml logs -f api
+
+# Dừng hệ thống
+docker compose --env-file ./.env.dev -f docker-compose.dev.yml down
 ```
 
-### Monitoring (Grafana)
+---
 
-```env
-# Grafana (tùy chọn, dùng khi bật monitoring profile)
-GRAFANA_ADMIN_USER=admin
-GRAFANA_ADMIN_PASSWORD=<tạo-password-mạnh>
-GRAFANA_ROOT_URL=http://localhost:3001
-```
-
-### Tùy chọn (nếu cần Swagger)
-
-```env
-SWAGGER_ENABLED=true
-SWAGGER_USERNAME=local-docs
-SWAGGER_PASSWORD=replace-with-at-least-16-characters
-```
-
-## 3. Khởi động môi trường Development
-
-### Cách A: Full Docker stack (khuyến nghị)
-
-Chạy toàn bộ stack trong Docker, bao gồm cả RedisInsight và monitoring stack.
-
-#### 1. Lệnh 1 dòng gọn nhất (Vừa Build vừa Start toàn bộ service – tương tự Production):
-```powershell
-# Sử dụng npm script (Khuyên dùng):
-npm run docker:dev:build
-
-# Hoặc lệnh Docker Compose CLI trực tiếp tương đương:
-docker compose --env-file .env.dev -f docker-compose.dev.yml --profile monitoring up -d --build
-```
-> **Giải thích:** Cờ `--build` sẽ tự động build lại Docker image mới nhất của NestJS API & PostgreSQL (pgAudit), sau đó cờ `-d` (detached) sẽ khởi chạy ngầm tất cả các service (API, DB, Redis, RedisInsight, Grafana, Prometheus, Loki, Alloy, Redis Exporter) trong 1 lệnh duy nhất.
-
-#### 2. Các lệnh khởi động khác khi không cần build lại:
-```powershell
-# Chạy toàn bộ (kèm monitoring) khi images đã build sẵn:
-npm run docker:dev:full
-
-# Chỉ chạy Core Services (API + DB + Redis + RedisInsight, không bật monitoring):
-npm run docker:dev
-
-# Hoặc dùng batch script tự động (tự clean -> build -> start -> check health):
-.\start-docker.bat
-```
-
-### Cách B: DB/Redis trong Docker + NestJS trên host
-
-Phù hợp cho debug, hot reload nhanh hơn.
+### Cách B: Chạy Backend trên Host + DB/Redis trong Docker (Hot-Reload nhanh nhất)
 
 ```powershell
-# Chỉ khởi động PostgreSQL và Redis
-docker compose --env-file .env.dev -f docker-compose-infrastructure.yml up -d
-```
+# 1. Bật PostgreSQL và Redis
+npm run docker:infra:up
 
-Kiểm tra trạng thái:
-```powershell
-docker compose -f docker-compose-infrastructure.yml ps
-```
+# 2. Khởi tạo Database (chạy 13 migrations và seed tài khoản Admin, Author)
+npm run db:setup
 
-Sau đó chạy NestJS trên host:
-```powershell
-$env:NODE_ENV = 'development'
-npm run migration:run
+# 3. Khởi động NestJS backend với chế độ watch (hot-reload)
 npm run start:dev
 ```
 
-### Cách C: Docker + monitoring ở background
+---
+
+## 4. Quản Lý Database (Migrations & Seeds)
+
+Các lệnh thao tác Database chuẩn:
 
 ```powershell
-# Khởi động monitoring stack ở background
-npm run docker:dev:monitoring
+# 1. Setup nhanh toàn bộ Database (Migration + Seed Admin & Author):
+npm run db:setup                   # Chạy trên Host
+npm run docker:db:setup            # Chạy khi API đang nằm trong Docker
 
-# Sau đó start API
-npm run docker:dev
-```
+# 2. Chỉ chạy Migrations:
+npm run migration:run              # Trên Host
+npm run docker:migrate             # Trong Docker
 
-## 4. Chạy Migration
+# 3. Chỉ chạy Seed tài khoản:
+npm run seed:dev                   # Trên Host
+npm run docker:seed                # Trong Docker
 
-```powershell
-# Nếu chạy NestJS trên host
-$env:NODE_ENV = 'development'
-npm run migration:run
-```
+# 4. Tạo Migration mới sau khi sửa Entity:
+npm run migration:generate -- src/database/migrations/<TenMigration>
 
-> **Lưu ý:** Khi chạy full Docker (Cách A), migration được chạy tự động khi app khởi động qua TypeORM synchronize (dev mode) hoặc bạn cần exec vào container.
-
-Kiểm tra migration:
-```powershell
+# 5. Kiểm tra trạng thái Migration:
 npm run migration:show
 ```
 
-## 5. Xác minh hoạt động
+---
 
-### Health checks
+## 5. Kiểm Tra Hoạt Động (Health Check & API Docs)
 
-```powershell
-# Liveness
-Invoke-RestMethod http://localhost:3317/health/live
+- **API Health Check**: `http://localhost:3000/health/ready`
+- **Swagger UI**: `http://localhost:3000/api-docs` (Đăng nhập Basic Auth với `local-docs` / `replace-with-at-least-16-characters`)
+- **Redis Cache UI**: `http://localhost:5540` (RedisInsight)
+- **Tài khoản test có sẵn**:
+  - Admin: `admin@example.com` / `ExamplePass123!`
+  - Author: `author_test@example.com` / `Password123!`
 
-# Readiness (kiểm tra PostgreSQL và Redis)
-Invoke-RestMethod http://localhost:3317/health/ready
-```
+---
 
-> **Lưu ý:** Port mặc định trong `.env.dev` là `3317`, không phải `3000`.
-
-### Access Swagger (nếu đã bật)
-
-Truy cập: `http://localhost:3317/api-docs`
-
-Đăng nhập với username/password từ `SWAGGER_USERNAME` / `SWAGGER_PASSWORD` trong `.env.dev`.
-
-### Access Grafana (nếu bật monitoring)
-
-Truy cập: `http://localhost:3001`
-
-Đăng nhập với `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` từ `.env.dev`.
-
-**3 Dashboard có sẵn:**
-
-| Dashboard | Mô tả |
-|-----------|--------|
-| NestJS API – Metrics | Request rate, latency P50/P95/P99, error rate, cache hit, queue depth |
-| NestJS API – Audit Logs | Audit events, security events, pgAudit database logs |
-| NestJS API – Application Logs | Pino logs, log volume by level, error logs, PostgreSQL/Redis logs |
-
-## 6. Công cụ phát triển
-
-### Build và test
+## 6. Chạy Kiểm Thử (Tests & Lint)
 
 ```powershell
-# Build TypeScript
-npm run build
+# Chạy Unit Tests
+npm test
 
-# Run unit tests
-npm test -- --runInBand
-
-# Run E2E tests
+# Chạy E2E Tests
 npm run test:e2e
 
-# Lint code
+# Kiểm tra cú pháp Code (Lint)
 npm run lint
 ```
-
-### Generate migration mới
-
-```powershell
-$env:NODE_ENV = 'development'
-npm run migration:generate -- src/database/migrations/FeatureName
-```
-
-Review SQL được sinh ra trước khi chạy migration.
-
-### Revert migration (chỉ local)
-
-```powershell
-$env:NODE_ENV = 'development'
-npm run migration:revert
-```
-
-### Tạo admin user
-
-```powershell
-# Dev mode (trên host)
-npm run bootstrap:admin:dev
-```
-
-## 7. Cấu trúc dự án
-
-```
-src/
-├── configs/              # Cấu hình ứng dụng
-├── decorators/          # Custom decorators
-├── guards/              # Authentication & authorization
-├── health/              # Health checks
-├── modules/             # Feature modules
-│   ├── auth/           # Authentication
-│   ├── users/          # User management
-│   ├── user-roles/     # RBAC
-│   └── ...
-├── observability/       # Logging, metrics, audit
-├── repositories/       # Data access
-├── shared/             # Shared utilities
-├── database/           # Database configuration
-│   └── migrations/     # Migration files
-├── app.module.ts       # Root module
-└── main.ts             # Entry point
-```
-
-## 8. Port mapping
-
-### Khi chạy full Docker (Cách A)
-
-| Service | Host Port | Container Port | Access |
-|---------|-----------|----------------|--------|
-| API | 3317 | 3317 | http://localhost:3317 |
-| PostgreSQL | 3533 | 5432 | localhost:3533 |
-| Swagger | 3317 | 3317 | http://localhost:3317/api-docs |
-| Grafana | 3001 | 3000 | http://localhost:3001 |
-
-### Khi chạy infrastructure only (Cách B)
-
-| Service | Host Port | Container Port | Access |
-|---------|-----------|----------------|--------|
-| API (trên host) | 3317 | — | http://localhost:3317 |
-| PostgreSQL | 5433 | 5432 | localhost:5433 |
-| Redis | 6379 | 6379 | localhost:6379 |
-
-> **Lưu ý:** Ports có thể thay đổi qua `.env.dev`. Xem `PORT`, `DB_PUBLISHED_PORT`.
-
-## 9. Dọn dẹp
-
-### Dừng services
-
-```powershell
-# Dừng tất cả (bao gồm monitoring) và giữ data
-npm run docker:dev:remove
-
-# Dừng và xóa data volumes
-docker compose --env-file .env.dev -f docker-compose.dev.yml --profile monitoring down -v
-```
-
-### Dọn dẹp Docker
-
-```powershell
-# Cleanup unused images
-docker system prune -a
-
-# Cleanup volumes (CAUTION: mất data)
-docker volume prune
-```
-
-## 10. Troubleshooting
-
-### Port đã được sử dụng
-
-```powershell
-# Tìm process đang dùng port
-netstat -ano | findstr ":3317"
-
-# Kill process hoặc đổi port trong .env.dev
-```
-
-### Migration thất bại
-
-```powershell
-npm run migration:show
-docker logs postgres_dev
-```
-
-### Docker không chạy
-
-```powershell
-docker ps
-# Nếu lỗi → Restart Docker Desktop
-```
-
-### TypeORM sync error
-
-Kiểm tra `DB_HOST` trong `.env.dev`:
-- Khi chạy migration từ host: `localhost` (port `3533` hoặc `DB_PUBLISHED_PORT`)
-- Khi chạy trong Docker: `postgres_db` (port `5432`)
-
-### Monitoring không hiển thị data
-
-1. Kiểm tra API có expose `/metrics`: `curl http://localhost:3317/metrics`
-2. Kiểm tra `ENABLE_METRICS=true` trong `.env.dev`
-3. Kiểm tra `LOG_FORMAT=json` (Alloy cần JSON logs)
-4. Chờ 15-30 giây để Prometheus scrape và Loki ingest
-
-## 11. Mẹo
-
-- **Hot reload**: Chỉnh sửa code trong `src/` sẽ tự động reload (Docker mount volumes)
-- **Environment**: Luôn dùng `.env.dev` cho local, không commit secrets thật
-- **Testing**: Run test trước khi commit
-- **Migration**: Review migration SQL trước khi apply
-- **Monitoring**: Bật `--profile monitoring` để có Grafana dashboards giống production
-
-## Tài liệu liên quan
-
-- [Docker Setup](docker-setup.md)
-- [Configuration](../05-CAU-HINH/environment-variables.md)
-- [Architecture](../02-CODE-CHUC-NANG/architecture.md)
-- [Observability](../06-OBSERVABILITY/)

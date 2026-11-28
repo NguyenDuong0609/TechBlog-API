@@ -1,4 +1,4 @@
-# Database Metrics Setup
+﻿# Database Metrics Setup
 
 Đã thêm DatabaseMetricsService để export database connection pool metrics cho Grafana.
 
@@ -33,12 +33,12 @@ docker compose --env-file .env.dev -f docker-compose.dev.yml up -d api
 ### 2. Kiểm tra API health
 ```bash
 # Chờ khoảng 30-60 giây để API khởi động
-curl http://localhost:3317/health/ready
+curl http://localhost:3000/health/ready
 ```
 
 ### 3. Kiểm tra metrics endpoint
 ```bash
-curl http://localhost:3317/metrics
+curl http://localhost:3000/metrics
 ```
 
 Expected output nên bao gồm:
@@ -135,12 +135,12 @@ scrape_configs:
 
 2. **Kiểm tra API port trong .env.dev**
 ```env
-PORT=3317
+PORT=3000
 ```
 
 3. **Test connectivity từ Prometheus container**
 ```bash
-docker exec project_base_nestjs_v3-prometheus-1 wget -O- http://api:3317/metrics
+docker exec project_base_nestjs_v3-prometheus-1 wget -O- http://api:3000/metrics
 ```
 
 ## Dashboard Queries sau khi có metrics

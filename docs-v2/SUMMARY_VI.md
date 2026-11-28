@@ -1,4 +1,4 @@
-# Tóm tắt Tài liệu Kỹ thuật (Tiếng Việt)
+﻿# Tóm tắt Tài liệu Kỹ thuật (Tiếng Việt)
 
 ## Tổng quan
 
@@ -6,12 +6,13 @@ Tất cả tài liệu kỹ thuật mới trong `docs-v2/` đã được viết 
 
 ## Danh sách Files (22 files - 100%)
 
-### 01-BUILD-DEPLOY/ (5 files) ✅
+### 01-BUILD-DEPLOY/ (6 files) ✅
 1. README.md - Tổng quan build & deploy
 2. local-development.md - Hướng dẫn phát triển local
 3. docker-setup.md - Thiết lập Docker
 4. production-deploy.md - Triển khai production
 5. ci-cd-pipeline.md - Pipeline CI/CD
+6. troubleshooting-docker-rebuild.md - Khắc phục sự cố Docker Rebuild & Reset DB
 
 ### 02-CODE-CHUC-NANG/ (3 files) ✅
 1. README.md - Tổng quan code structure

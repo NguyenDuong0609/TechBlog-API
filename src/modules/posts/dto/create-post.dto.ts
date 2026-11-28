@@ -3,13 +3,39 @@ import {
 	IsArray,
 	IsEnum,
 	IsNotEmpty,
+	IsObject,
 	IsOptional,
 	IsString,
 	IsUUID,
 	MaxLength,
 	MinLength,
+	registerDecorator,
+	ValidationOptions,
 } from 'class-validator';
 import { PostLevel } from '@common/enums';
+
+function IsTipTapDoc(validationOptions?: ValidationOptions) {
+	return function (object: object, propertyName: string) {
+		registerDecorator({
+			name: 'isTipTapDoc',
+			target: object.constructor,
+			propertyName,
+			options: validationOptions,
+			validator: {
+				validate(value: unknown) {
+					if (!value || typeof value !== 'object' || Array.isArray(value)) {
+						return false;
+					}
+					const doc = value as Record<string, unknown>;
+					return doc.type === 'doc' && (doc.content === undefined || Array.isArray(doc.content));
+				},
+				defaultMessage() {
+					return 'content must be a valid TipTap JSON document with type === "doc"';
+				},
+			},
+		});
+	};
+}
 
 export class CreatePostDto {
 	@ApiProperty({
@@ -35,15 +61,21 @@ export class CreatePostDto {
 	slug?: string;
 
 	@ApiProperty({
-		example:
-			'# Introduction\nIn this comprehensive guide, we explore how to build resilient realtime systems...',
-		description: 'Post markdown content',
-		minLength: 50,
+		example: {
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [{ type: 'text', text: 'In this guide we explore...' }],
+				},
+			],
+		},
+		description: 'Post content in TipTap JSON format (type === "doc")',
 	})
-	@IsString()
+	@IsObject()
 	@IsNotEmpty()
-	@MinLength(50)
-	content: string;
+	@IsTipTapDoc()
+	content: Record<string, any>;
 
 	@ApiPropertyOptional({
 		example: 'A deep dive into NestJS WebSockets, Redis adapter, and performance optimizations.',

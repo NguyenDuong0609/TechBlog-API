@@ -26,36 +26,40 @@ Trong thư mục gốc của project đã có sẵn 2 file:
 
 ---
 
-## 2. Chuẩn Bị Dữ Liệu: Khởi Tạo Database & Tài Khoản Admin Trước Khi Test
+## 2. Chuẩn Bị Dữ Liệu: Khởi Tạo Database & Tài Khoản Admin/Author
 
-> [!IMPORTANT]
-> **Bước Tiên Quyết - Chạy Migration**:
-> Nếu vừa mới dựng DB mới hoặc chạy Docker lần đầu, bạn cần chạy Migration để tạo đủ 13 bảng trước khi có thể Sign-In hay Sign-Up:
-> - **Nếu dùng Docker**:
->   ```powershell
->   docker compose --env-file ./.env.dev -f docker-compose.dev.yml exec api npm run migration:run
->   ```
-> - **Nếu chạy trên máy host**:
->   ```powershell
->   npm run migration:run
->   ```
+> [!NOTE]
+> **Tự động hóa hoàn toàn khi dùng Docker**:
+> Khi bạn khởi động hệ thống bằng `docker compose up` (hoặc `npm run docker:dev` / `start-docker.bat`), service `migrate` sẽ **tự động chạy toàn bộ 13 migrations và seed sẵn tài khoản Admin & Author**. Bạn có thể test ngay mà không cần làm gì thêm!
 
-Để có tài khoản **Admin** đăng nhập cho request `Sign In (Admin)`, bạn có thể chọn **1 trong 4 cách** dưới đây:
+Nếu bạn chạy backend trên host hoặc muốn khởi tạo/reset lại database thủ công, chỉ cần **1 lệnh duy nhất**:
 
-### 🔹 Cách 1: Sử dụng Script Bootstrap trên Docker (Khuyến nghị khi dùng Docker)
-Dự án có sẵn script bootstrap tự động hash mật khẩu, kích hoạt email và gán quyền `Admin`:
+### 🔹 Cách 1: Khởi tạo nhanh bằng 1 lệnh npm (Khuyến nghị)
+- **Nếu đang chạy Docker**:
+  ```powershell
+  npm run docker:db:setup
+  ```
+- **Nếu đang chạy Backend trên Host**:
+  ```powershell
+  npm run db:setup
+  ```
+
+Lệnh trên sẽ tự động:
+1. Chạy toàn bộ 13 migrations.
+2. Tạo các vai trò: `Admin`, `Author`, `User`.
+3. Tạo sẵn 2 tài khoản:
+   - **Admin**: `admin@example.com` / `ExamplePass123!`
+   - **Author**: `author_test@example.com` / `Password123!`
+
+---
+
+### 🔹 Cách 2: Sử dụng Script Bootstrap Admin
 ```powershell
+# Trên Docker:
 docker compose --env-file ./.env.dev -f docker-compose.dev.yml exec -e BOOTSTRAP_ADMIN_EMAIL="admin@example.com" -e BOOTSTRAP_ADMIN_PASSWORD="ExamplePass123!" -e BOOTSTRAP_ADMIN_FIRST_NAME="System" -e BOOTSTRAP_ADMIN_LAST_NAME="Admin" api npm run bootstrap:admin:dev
-```
 
-### 🔹 Cách 2: Sử dụng Script Bootstrap trên máy Local (Host)
-Nếu bạn chạy backend trực tiếp bằng `npm run start:dev` trên máy tính:
-```powershell
-$env:BOOTSTRAP_ADMIN_EMAIL="admin@example.com"
-$env:BOOTSTRAP_ADMIN_PASSWORD="ExamplePass123!"
-$env:BOOTSTRAP_ADMIN_FIRST_NAME="System"
-$env:BOOTSTRAP_ADMIN_LAST_NAME="Admin"
-npm run bootstrap:admin:dev
+# Trên Host:
+$env:BOOTSTRAP_ADMIN_EMAIL="admin@example.com"; $env:BOOTSTRAP_ADMIN_PASSWORD="ExamplePass123!"; $env:BOOTSTRAP_ADMIN_FIRST_NAME="System"; $env:BOOTSTRAP_ADMIN_LAST_NAME="Admin"; npm run bootstrap:admin:dev
 ```
 
 ### 🔹 Cách 3: Đăng ký Sign-Up qua Postman rồi gán quyền Admin qua SQL
@@ -224,8 +228,7 @@ flowchart TD
 {
   "name": "Backend Engineering",
   "description": "Architecture, microservices, databases and high performance systems.",
-  "icon": "server",
-  "order": 1
+  "icon": "server"
 }
 ```
 - **Response (201 Created)**:
@@ -254,8 +257,7 @@ flowchart TD
 - **Request Body**:
 ```json
 {
-  "name": "NestJS",
-  "description": "A progressive Node.js framework for scalable server-side apps."
+  "name": "NestJS"
 }
 ```
 - **Response (201 Created)**: Tag entity với slug tự sinh `nestjs`.

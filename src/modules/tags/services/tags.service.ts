@@ -199,6 +199,20 @@ export class TagsService extends BaseServiceAbstract<Tag> {
 		);
 	}
 
+	async findByIdOrSlug(identifier: string): Promise<Tag> {
+		const isUUID =
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+				identifier,
+			);
+		if (isUUID) {
+			const tag = await this.tagRepository.findOneById(identifier);
+			if (tag) {
+				return tag;
+			}
+		}
+		return this.findBySlug(identifier);
+	}
+
 	override async update(id: string, updateDto: UpdateTagDto): Promise<Tag> {
 		const existing = await this.tagRepository.findOneById(id);
 		if (!existing) {

@@ -90,6 +90,20 @@ export class CategoriesService extends BaseServiceAbstract<Category> {
 		);
 	}
 
+	async findByIdOrSlug(identifier: string): Promise<Category> {
+		const isUUID =
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+				identifier,
+			);
+		if (isUUID) {
+			const category = await this.categoryRepository.findOneById(identifier);
+			if (category) {
+				return category;
+			}
+		}
+		return this.findBySlug(identifier);
+	}
+
 	async findBySlug(slug: string): Promise<Category> {
 		if (!this.cache) {
 			const category = await this.categoryRepository.findBySlug(slug);

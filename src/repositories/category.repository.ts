@@ -26,6 +26,7 @@ export class CategoryRepository
 	async checkSlugExists(slug: string, excludeId?: string): Promise<boolean> {
 		const query = this.categoryRepository
 			.createQueryBuilder('category')
+			.withDeleted()
 			.where('category.slug = :slug', { slug });
 
 		if (excludeId) {

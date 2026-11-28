@@ -89,11 +89,11 @@ export class TagsController {
 
 	@Get(':slug')
 	@ApiOperation({
-		summary: 'Get tag detail by slug (Public)',
+		summary: 'Get tag detail by slug or ID (Public)',
 	})
-	@ApiParam({ name: 'slug', description: 'Tag slug' })
+	@ApiParam({ name: 'slug', description: 'Tag slug or UUID' })
 	async findBySlug(@Param('slug') slug: string) {
-		return this.tagsService.findBySlug(slug);
+		return this.tagsService.findByIdOrSlug(slug);
 	}
 
 	@Post()

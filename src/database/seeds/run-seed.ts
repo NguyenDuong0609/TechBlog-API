@@ -1,4 +1,7 @@
 import { seedRoles } from './role.seed';
+import { seedUsers } from './user.seed';
+import { seedSettings } from './setting.seed';
+import { seedBlogContent } from './blog-content.seed';
 import dataSource from '../data-source';
 import { createContextLogger } from '../../configs/logger.config';
 
@@ -12,6 +15,11 @@ async function runSeed(): Promise<void> {
 		initialized = true;
 		logger.info('Database connected; running seeds');
 		await seedRoles(dataSource);
+		await seedUsers(dataSource);
+		await seedSettings(dataSource);
+		if (process.env.SEED_BLOG_CONTENT !== 'false') {
+			await seedBlogContent(dataSource);
+		}
 		logger.info('Seeding completed successfully');
 	} catch (error) {
 		logger.error({ err: error }, 'Seeding failed');

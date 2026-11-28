@@ -9,6 +9,7 @@ export async function seedRoles(dataSource: DataSource) {
 
 	const roles = [
 		{ name: 'Admin', description: 'System Administrator' },
+		{ name: 'Author', description: 'Content Author' },
 		{ name: 'User', description: 'Regular User' },
 	];
 

@@ -72,13 +72,19 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "const res = pm.response.json();",
-                  "if (res.data?.user?.id) {",
-                  "    pm.environment.set(\"targetUserId\", res.data.user.id);",
+                  "if (res.data?.access_token) {",
+                  "    try {",
+                  "        const payload = JSON.parse(atob(res.data.access_token.split(\".\")[1]));",
+                  "        if (payload.user_id) {",
+                  "            pm.environment.set(\"targetUserId\", payload.user_id);",
+                  "            pm.collectionVariables.set(\"targetUserId\", payload.user_id);",
+                  "        }",
+                  "    } catch (e) {}",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -102,7 +108,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"author_test@example.com\",\n  \"password\": \"Password123!\",\n  \"username\": \"author_test\",\n  \"first_name\": \"John\",\n  \"last_name\": \"Author\"\n}"
+              "raw": "{\n  \"email\": \"author_test@example.com\",\n  \"password\": \"Password123!\",\n  \"first_name\": \"John\",\n  \"last_name\": \"Author\"\n}"
             },
             "description": "Register a new author account."
           }
@@ -385,6 +391,10 @@
                   "if (res.data?.id) {",
                   "    pm.environment.set(\"createdCategoryId\", res.data.id);",
                   "    pm.collectionVariables.set(\"createdCategoryId\", res.data.id);",
+                  "}",
+                  "if (res.data?.slug) {",
+                  "    pm.environment.set(\"createdCategorySlug\", res.data.slug);",
+                  "    pm.collectionVariables.set(\"createdCategorySlug\", res.data.slug);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -414,7 +424,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Backend Engineering\",\n  \"description\": \"Architecture, microservices, databases and high performance systems.\",\n  \"icon\": \"server\",\n  \"order\": 1\n}"
+              "raw": "{\n  \"name\": \"Backend Engineering\",\n  \"description\": \"Architecture, microservices, databases and high performance systems.\",\n  \"icon\": \"server\"\n}"
             }
           }
         },
@@ -490,14 +500,18 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "const res = pm.response.json();",
                   "if (res.data?.id) {",
                   "    pm.environment.set(\"createdTagId\", res.data.id);",
                   "    pm.collectionVariables.set(\"createdTagId\", res.data.id);",
+                  "}",
+                  "if (res.data?.slug) {",
+                  "    pm.environment.set(\"createdTagSlug\", res.data.slug);",
+                  "    pm.collectionVariables.set(\"createdTagSlug\", res.data.slug);",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -524,7 +538,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"NestJS\",\n  \"description\": \"A progressive Node.js framework for scalable server-side apps.\"\n}"
+              "raw": "{\n  \"name\": \"NestJS\"\n}"
             }
           }
         },
@@ -1433,7 +1447,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"postId\": \"{{createdPostId}}\",\n  \"orderIndex\": 1\n}"
+              "raw": "{\n  \"postId\": \"{{createdPostId}}\",\n  \"order\": 1\n}"
             }
           }
         },
@@ -1464,7 +1478,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"postIds\": [\n    \"{{createdPostId}}\"\n  ]\n}"
+              "raw": "{\n  \"orderedPostIds\": [\n    \"{{createdPostId}}\"\n  ]\n}"
             }
           }
         }

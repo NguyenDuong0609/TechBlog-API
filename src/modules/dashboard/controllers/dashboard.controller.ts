@@ -2,11 +2,12 @@ import {
 	ClassSerializerInterceptor,
 	Controller,
 	Get,
+	Query,
 	Req,
 	UseGuards,
 	UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { DashboardService } from '../services/dashboard.service';
 import { JwtAccessTokenGuard } from '@modules/auth/guards/jwt-access-token.guard';
 import { RolesGuard } from '@modules/auth/guards/roles.guard';
@@ -30,6 +31,13 @@ export class DashboardController {
 	})
 	async getStats(@Req() request: RequestWithUser) {
 		return this.dashboardService.getStats(request.user);
+	}
+
+	@Get('top-posts')
+	@ApiOperation({ summary: 'Get top viewed posts' })
+	@ApiQuery({ name: 'limit', required: false, type: Number })
+	async getTopPosts(@Query('limit') limit = 5) {
+		return this.dashboardService.getTopPosts(Number(limit) || 5);
 	}
 }
 

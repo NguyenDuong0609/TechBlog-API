@@ -29,8 +29,8 @@ export class Post extends BaseEntity {
 	@Column({ type: 'varchar', length: 255, unique: true })
 	slug: string;
 
-	@Column({ type: 'text' })
-	content: string;
+	@Column({ type: 'jsonb', default: () => `'{"type":"doc","content":[]}'::jsonb` })
+	content: Record<string, any>;
 
 	@Column({ type: 'text', nullable: true })
 	excerpt?: string;

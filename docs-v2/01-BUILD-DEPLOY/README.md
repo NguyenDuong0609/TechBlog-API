@@ -1,193 +1,97 @@
-# Build & Deploy - Tổng quan
+# Hướng Dẫn Build & Deploy (Gọn Nhẹ & Chuẩn Hóa)
 
-Tài liệu này hướng dẫn cách build, deploy và vận hành dự án NestJS Base trong các môi trường khác nhau.
+Tài liệu hướng dẫn khởi chạy, build và deploy dự án **NestJS Blog Technical Platform** theo chuẩn backend & database.
 
-## Mục lục
+---
 
-1. [Yêu cầu hệ thống](#yêu-cầu-hệ-thống)
-2. [Môi trường phát triển](#môi-trường-phát-triển)
-3. [Môi trường Production](#môi-trường-production)
-4. [CI/CD Pipeline](#cicd-pipeline)
-5. [Troubleshooting](#troubleshooting)
+## ⚡ Quick Start (Bảng Lệnh Nhanh)
 
-## Yêu cầu hệ thống
-
-### Phần mềm cần thiết
-
-- **Node.js**: >= 24.15.0 (sử dụng cùng major version cho dev, build, runtime)
-- **npm**: đi kèm với Node.js
-- **Docker Desktop/Engine**: Docker Compose v2
-- **Git**: cho version control
-
-### Hardware tối thiểu
-
-| Mục đích | CPU | RAM | Disk |
-|----------|-----|-----|------|
-| Development | 2 cores | 4 GB | 10 GB |
-| Production | 4 cores | 8 GB | 50 GB SSD |
-
-## Cấu trúc Docker Compose
-
-Dự án sử dụng nhiều file Docker Compose cho các mục đích khác nhau:
-
-| File | Mục đích | Profile |
-|------|----------|---------|
-| `docker-compose.dev.yml` | Development – API + DB + Redis + Monitoring | `monitoring` |
-| `docker-compose.prod.yml` | Production – full stack | — |
-| `docker-compose.audit.yml` | Observability stack (Grafana, Loki, Prometheus, Alloy) | `audit-ui` |
-| `docker-compose-infrastructure.yml` | Chỉ DB + Redis (chạy NestJS trên host) | — |
-
-### Multi-stage Dockerfile
-
-```dockerfile
-# Base
-FROM node:24-alpine AS base
-WORKDIR /usr/src/app
-COPY package.json package-lock.json ./
-
-# Development – hot reload
-FROM base AS development
-ENV NODE_ENV=development
-RUN npm ci
-COPY . .
-USER node
-CMD ["npm", "run", "start:dev"]
-
-# Build
-FROM base AS build
-RUN npm ci
-COPY . .
-RUN npm run build
-
-# Production – minimal image
-FROM node:24-alpine AS production
-WORKDIR /usr/src/app
-ENV NODE_ENV=production
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
-COPY --from=build --chown=node:node /usr/src/app/dist ./dist
-USER node
-EXPOSE 3000
-CMD ["node", "dist/main.js"]
-```
-
-## Môi trường phát triển
-
-Có 2 cách chạy development:
-
-### Cách 1: Chạy NestJS trên host + DB/Redis trong Docker
-
-Phù hợp khi cần debug trực tiếp, hot reload nhanh.
+### Cách 1: Chạy Full Docker (Khuyên Dùng – Tự động 100%)
+> Tự động migrate database và khởi tạo sẵn tài khoản Admin, Author khi khởi động!
 
 ```powershell
-# Khởi động chỉ PostgreSQL + Redis
-docker compose --env-file .env.dev -f docker-compose-infrastructure.yml up -d
+# 1. Khởi động toàn bộ hệ thống (API, Database, Redis, Migrations & Seeds)
+docker compose --env-file ./.env.dev -f docker-compose.dev.yml up -d
 
-# Cài đặt dependencies
-npm ci
+# Hoặc dùng npm script có sẵn:
+npm run docker:dev
 
-# Chạy migration
-$env:NODE_ENV = 'development'
-npm run migration:run
+# Kiểm tra log API:
+docker compose -f docker-compose.dev.yml logs -f api
+```
 
-# Start app với hot reload
+---
+
+### Cách 2: Chạy Backend Trên Host + Database Trong Docker
+> Phù hợp khi muốn code, debug và hot-reload trực tiếp trên máy host.
+
+```powershell
+# Bước 1: Khởi động PostgreSQL & Redis trong Docker
+npm run docker:infra:up
+
+# Bước 2: Setup Database (chạy 13 migrations + seed tài khoản Admin/Author)
+npm run db:setup
+
+# Bước 3: Chạy NestJS Backend trên Host
 npm run start:dev
 ```
 
-### Cách 2: Toàn bộ stack trong Docker (khuyến nghị)
+---
 
-Chạy API + DB + Redis, có thêm monitoring stack giống production.
+## 🗄️ Các Lệnh Quản Lý Database Chuẩn Backend
 
-```powershell
-# Chỉ API + DB + Redis (không monitoring)
-npm run docker:dev
+Dự án cung cấp các lệnh npm chuẩn để thao tác database y hệt môi trường local:
 
-# Với monitoring (Grafana + Prometheus + Loki + Alloy)
-npm run docker:dev:full
+| Thao tác | Chạy trên Host | Chạy qua Docker |
+|---|---|---|
+| **Chạy Migrations** | `npm run migration:run` | `npm run docker:migrate` |
+| **Seed Tài Khoản (Admin/Author)** | `npm run seed:dev` | `npm run docker:seed` |
+| **Setup Toàn Bộ DB (Migrate + Seed)** | `npm run db:setup` | `npm run docker:db:setup` |
+| **Xem trạng thái Migrations** | `npm run migration:show` | `docker compose exec api npm run migration:show` |
+| **Tạo Migration mới** | `npm run migration:generate -- src/database/migrations/<TenMigration>` | — |
 
-# Hoặc start monitoring ở background
-npm run docker:dev:monitoring
-```
+---
 
-Hoặc dùng batch script:
-```powershell
-.\start-docker.bat
-```
-
-**Chi tiết:** Xem [Hướng dẫn phát triển local](local-development.md)
-
-## Môi trường Production
-
-Production yêu cầu:
-- File `.env.prod` với secrets thật
-- TLS termination (nginx/traefik) trước API
-- Resource limits cho containers
+## 🚀 Triển Khai Production (1 Lệnh)
 
 ```bash
-# Build + deploy
-docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+# Build và chạy toàn bộ stack production (tự động chạy migration trước khi API start)
+APP_VERSION=$(git rev-parse HEAD) docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
 
-# Với observability stack
-docker compose --env-file .env.prod --profile audit-ui \
-  -f docker-compose.prod.yml -f docker-compose.audit.yml up -d --build
+# Hoặc bằng npm script:
+npm run docker:prod
 ```
 
-**Chi tiết:** Xem [Production Deploy](production-deploy.md)
+---
 
-## CI/CD Pipeline
+## 🌐 Danh Sách Port & Dịch Vụ Chuẩn
 
-Pipeline tự động hóa (GitLab CI):
-1. **build** – `npm ci` + `npm run build`
-2. **test** – Unit tests, E2E tests, lint, dependency audit
-3. **package** – Build Docker images (API + PostgreSQL pgAudit)
-4. **deploy** – Deploy đến staging/production (manual approval)
+| Dịch vụ | URL / Port Host | Tài khoản mặc định |
+|---|---|---|
+| **NestJS API** | `http://localhost:3000` | — |
+| **Swagger UI** | `http://localhost:3000/api-docs` | `SWAGGER_USERNAME` / `SWAGGER_PASSWORD` trong `.env.dev` |
+| **PostgreSQL** | `localhost:5433` (DB: `nestjs_boilerplate`) | `postgres` / `BlogTechnical` |
+| **Redis** | `localhost:6379` | Password: `BlogTechnical` |
+| **RedisInsight (Cache UI)** | `http://localhost:5540` | Giao diện trực quan xem Redis keys |
+| **Grafana Dashboard** | `http://localhost:3001` | `admin` / cấu hình trong `.env.dev` |
 
-**Chi tiết:** Xem [CI/CD Pipeline](ci-cd-pipeline.md)
+---
 
-## NPM Scripts tham khảo nhanh
+## 👥 Tài Khoản Test Được Seed Sẵn
 
-```powershell
-# ─── Development ──────────────────────────────────
-npm run start:dev              # Hot reload trên host
-npm run docker:dev             # Full Docker (API+DB+Redis)
-npm run docker:dev:full        # Full Docker + monitoring (foreground)
-npm run docker:dev:monitoring  # Start monitoring stack (background)
-npm run docker:dev:remove      # Stop + remove tất cả containers
+Sau khi chạy `npm run db:setup` (hoặc khởi động Docker Dev):
 
-# ─── Production ───────────────────────────────────
-npm run docker:prod            # Start production stack
-npm run docker:prod:build      # Build production images
-npm run docker:prod:down       # Stop production stack
-npm run docker:prod:logs       # Tail production logs
+| Role | Email | Password |
+|---|---|---|
+| 🔴 **Admin** | `admin@example.com` | `ExamplePass123!` |
+| 🟢 **Author** | `author_test@example.com` | `Password123!` |
 
-# ─── Database ─────────────────────────────────────
-npm run migration:run          # Chạy migration
-npm run migration:generate -- src/database/migrations/Name
-npm run migration:revert       # Revert migration cuối
-npm run migration:show         # Xem trạng thái migration
-npm run bootstrap:admin:dev    # Tạo admin user (dev)
+---
 
-# ─── Testing ──────────────────────────────────────
-npm test -- --runInBand        # Unit tests
-npm run test:e2e               # E2E tests
-npm run lint                   # Lint code
-```
+## 📂 Chi Tiết Từng Phần
 
-## Troubleshooting
-
-| Lỗi | Nguyên nhân | Giải pháp |
-|-----|-----------|-----------|
-| `npm ci` thất bại | Node version sai | Kiểm tra `node --version` >= 24.15.0 |
-| Docker không chạy | Docker Desktop chưa start | Mở Docker Desktop |
-| Migration thất bại | DB chưa healthy | Chờ `docker compose ps` hiện healthy |
-| Port conflict | Port đang dùng | Thay port trong `.env.dev` |
-| Monitoring không hiển thị data | Profile chưa bật | Thêm `--profile monitoring` |
-
-## Tài liệu liên quan
-
-- [Local Development](local-development.md)
-- [Docker Setup](docker-setup.md)
-- [Production Deploy](production-deploy.md)
-- [CI/CD Pipeline](ci-cd-pipeline.md)
-- [Configuration](../05-CAU-HINH/)
-- [Observability](../06-OBSERVABILITY/)
+- [local-development.md](local-development.md) – Hướng dẫn chi tiết phát triển local trên host & Docker
+- [docker-setup.md](docker-setup.md) – Cấu trúc Docker Compose, Multi-stage Dockerfile và Volumes
+- [production-deploy.md](production-deploy.md) – Hướng dẫn cấu hình và checklist triển khai Production
+- [troubleshooting-docker-rebuild.md](troubleshooting-docker-rebuild.md) – Khắc phục sự cố khi reset/rebuild volume
+- [ci-cd-pipeline.md](ci-cd-pipeline.md) – Quy trình pipeline CI/CD tự động
