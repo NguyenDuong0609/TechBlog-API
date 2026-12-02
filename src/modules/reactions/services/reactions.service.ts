@@ -24,40 +24,58 @@ export class ReactionsService {
 		userId: string,
 		type = 'like',
 	): Promise<{ reacted: boolean; reactionCount: number; type: string }> {
-		const post = await this.postRepo.findOneBy({ id: postId });
-		if (!post) {
-			throw new NotFoundException(`Post #${postId} not found`);
-		}
+		const { reacted, updatedCount } =
+			await this.reactionRepo.manager.transaction(async (manager) => {
+				const txReactionRepo = manager.getRepository(PostReaction);
+				const txPostRepo = manager.getRepository(Post);
 
-		const existing = await this.reactionRepo.findOneBy({
-			postId,
-			userId,
-			type,
-		});
+				const post = await txPostRepo.findOne({
+					where: { id: postId },
+					select: ['id', 'reactionCount'],
+				});
+				if (!post) {
+					throw new NotFoundException(`Post #${postId} not found`);
+				}
 
-		let reacted = false;
-		let updatedCount = post.reactionCount;
+				const deleted = await txReactionRepo.delete({ postId, userId, type });
+				let isReacted = false;
 
-		if (existing) {
-			await this.reactionRepo.remove(existing);
-			await this.postRepo
-				.createQueryBuilder()
-				.update(Post)
-				.set({
-					reactionCount: () => 'GREATEST(0, "reactionCount" - 1)',
-				})
-				.where('id = :postId', { postId })
-				.execute();
-			updatedCount = Math.max(0, post.reactionCount - 1);
-			reacted = false;
-		} else {
-			await this.reactionRepo.save(
-				this.reactionRepo.create({ postId, userId, type }),
-			);
-			await this.postRepo.increment({ id: postId }, 'reactionCount', 1);
-			updatedCount = post.reactionCount + 1;
-			reacted = true;
-		}
+				if ((deleted.affected || 0) > 0) {
+					await txPostRepo
+						.createQueryBuilder()
+						.update(Post)
+						.set({
+							reactionCount: () => 'GREATEST(0, "reactionCount" - 1)',
+						})
+						.where('id = :postId', { postId })
+						.execute();
+					isReacted = false;
+				} else {
+					const insertResult = await txReactionRepo
+						.createQueryBuilder()
+						.insert()
+						.into(PostReaction)
+						.values({ postId, userId, type })
+						.orIgnore()
+						.returning('id')
+						.execute();
+					const inserted =
+						Array.isArray(insertResult.raw) && insertResult.raw.length > 0;
+					if (inserted) {
+						await txPostRepo.increment({ id: postId }, 'reactionCount', 1);
+					}
+					isReacted = true;
+				}
+
+				const updatedPost = await txPostRepo.findOne({
+					where: { id: postId },
+					select: ['reactionCount'],
+				});
+				return {
+					reacted: isReacted,
+					updatedCount: updatedPost?.reactionCount ?? 0,
+				};
+			});
 
 		// Emit realtime reaction update to all readers in post room
 		this.socketService?.emitToPost(postId, 'reaction_updated', {
