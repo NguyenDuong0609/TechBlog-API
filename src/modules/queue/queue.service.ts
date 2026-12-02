@@ -2,22 +2,53 @@ import {
 	Injectable,
 	NotFoundException,
 	BadRequestException,
+	OnModuleInit,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import {
 	EmailJobData,
 	ImageJobData,
+	NOTIFICATION_JOB_NAMES,
+	NotificationCleanupJobData,
 	NotificationJobData,
+	PostPublishedFanOutJobData,
 } from './interfaces/job-data.interface';
 
 @Injectable()
-export class QueueService {
+export class QueueService implements OnModuleInit {
 	constructor(
 		@InjectQueue('email-queue') private emailQueue: Queue,
 		@InjectQueue('image-queue') private imageQueue: Queue,
 		@InjectQueue('notification-queue') private notificationQueue: Queue,
 	) {}
+
+	async onModuleInit(): Promise<void> {
+		if (
+			process.env.NODE_ENV === 'test' ||
+			typeof this.notificationQueue.upsertJobScheduler !== 'function'
+		) {
+			return;
+		}
+
+		try {
+			await this.notificationQueue.upsertJobScheduler(
+				'daily-notification-cleanup',
+				{ pattern: '0 3 * * *' },
+				{
+					name: NOTIFICATION_JOB_NAMES.CLEANUP_OLD_NOTIFICATIONS,
+					data: {},
+					opts: {
+						attempts: 2,
+						removeOnComplete: 10,
+						removeOnFail: 20,
+					},
+				},
+			);
+		} catch {
+			// Best-effort scheduler registration; do not block app startup
+		}
+	}
 
 	async addEmailJob(data: EmailJobData, priority = 5): Promise<string> {
 		const job = await this.emailQueue.add('send-email', data, {
@@ -47,15 +78,57 @@ export class QueueService {
 	}
 
 	async addNotificationJob(data: NotificationJobData): Promise<string> {
-		const job = await this.notificationQueue.add('send-notification', data, {
-			attempts: 3,
-			backoff: {
-				type: 'exponential',
-				delay: 1000,
+		const job = await this.notificationQueue.add(
+			NOTIFICATION_JOB_NAMES.SEND_NOTIFICATION,
+			data,
+			{
+				attempts: 3,
+				backoff: {
+					type: 'exponential',
+					delay: 1000,
+				},
+				removeOnComplete: 100,
+				removeOnFail: 200,
 			},
-			removeOnComplete: 100,
-			removeOnFail: 200,
-		});
+		);
+		return job.id;
+	}
+
+	async addPostPublishedFanOutJob(
+		data: PostPublishedFanOutJobData,
+	): Promise<string> {
+		const job = await this.notificationQueue.add(
+			NOTIFICATION_JOB_NAMES.POST_PUBLISHED_FANOUT,
+			data,
+			{
+				attempts: 3,
+				backoff: {
+					type: 'exponential',
+					delay: 2000,
+				},
+				removeOnComplete: 100,
+				removeOnFail: 200,
+			},
+		);
+		return job.id;
+	}
+
+	async addNotificationCleanupJob(
+		data: NotificationCleanupJobData = {},
+	): Promise<string> {
+		const job = await this.notificationQueue.add(
+			NOTIFICATION_JOB_NAMES.CLEANUP_OLD_NOTIFICATIONS,
+			data,
+			{
+				attempts: 2,
+				backoff: {
+					type: 'fixed',
+					delay: 5000,
+				},
+				removeOnComplete: 20,
+				removeOnFail: 50,
+			},
+		);
 		return job.id;
 	}
 

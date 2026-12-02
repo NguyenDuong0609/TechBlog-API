@@ -113,6 +113,21 @@ export class FollowsService {
 		return follows.map((f) => f.followerId);
 	}
 
+	async getFollowerIdsBatch(
+		authorId: string,
+		offset: number,
+		limit: number,
+	): Promise<string[]> {
+		const follows = await this.userFollowRepo.find({
+			where: { followingId: authorId },
+			select: ['followerId'],
+			order: { created_at: 'ASC', id: 'ASC' },
+			skip: offset,
+			take: limit,
+		});
+		return follows.map((f) => f.followerId);
+	}
+
 	async followCategory(userId: string, categoryId: string): Promise<boolean> {
 		const category = await this.categoryRepo.findOneBy({ id: categoryId });
 		if (!category) {
@@ -162,6 +177,21 @@ export class FollowsService {
 		const follows = await this.categoryFollowRepo.find({
 			where: { categoryId },
 			select: ['userId'],
+		});
+		return follows.map((f) => f.userId);
+	}
+
+	async getCategorySubscriberIdsBatch(
+		categoryId: string,
+		offset: number,
+		limit: number,
+	): Promise<string[]> {
+		const follows = await this.categoryFollowRepo.find({
+			where: { categoryId },
+			select: ['userId'],
+			order: { created_at: 'ASC', id: 'ASC' },
+			skip: offset,
+			take: limit,
 		});
 		return follows.map((f) => f.userId);
 	}

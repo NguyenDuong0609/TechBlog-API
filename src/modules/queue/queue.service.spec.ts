@@ -152,6 +152,36 @@ describe('QueueService', () => {
 				}),
 			);
 		});
+
+		it('should add post-published-fanout job to notification queue', async () => {
+			notificationQueue.add = jest.fn().mockResolvedValue({ id: 'job-4' });
+
+			const result = await service.addPostPublishedFanOutJob({
+				postId: 'post-1',
+			});
+
+			expect(result).toBe('job-4');
+			expect(notificationQueue.add).toHaveBeenCalledWith(
+				'post-published-fanout',
+				{ postId: 'post-1' },
+				expect.objectContaining({ attempts: 3 }),
+			);
+		});
+
+		it('should add cleanup-old-notifications job to notification queue', async () => {
+			notificationQueue.add = jest.fn().mockResolvedValue({ id: 'job-5' });
+
+			const result = await service.addNotificationCleanupJob({
+				olderThanDays: 30,
+			});
+
+			expect(result).toBe('job-5');
+			expect(notificationQueue.add).toHaveBeenCalledWith(
+				'cleanup-old-notifications',
+				{ olderThanDays: 30 },
+				expect.objectContaining({ attempts: 2 }),
+			);
+		});
 	});
 
 	describe('getJobStatus', () => {

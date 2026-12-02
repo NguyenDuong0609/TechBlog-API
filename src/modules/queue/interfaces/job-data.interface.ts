@@ -23,6 +23,20 @@ export interface ImageJobData {
 	outputFormats: string[];
 }
 
+export const NOTIFICATION_JOB_NAMES = {
+	SEND_NOTIFICATION: 'send-notification',
+	POST_PUBLISHED_FANOUT: 'post-published-fanout',
+	CLEANUP_OLD_NOTIFICATIONS: 'cleanup-old-notifications',
+} as const;
+
+export interface PostPublishedFanOutJobData {
+	postId: string;
+}
+
+export interface NotificationCleanupJobData {
+	olderThanDays?: number;
+}
+
 /**
  * Job data interface for notification queue
  * Used by the notification processor to send user notifications
