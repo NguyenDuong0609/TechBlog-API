@@ -83,8 +83,12 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		const post = await this.postsRepository.create({
 			...dto,
 			title: sanitizePlainText(dto.title),
-			excerpt: dto.excerpt !== undefined ? sanitizePlainText(dto.excerpt) : undefined,
-			metaTitle: dto.metaTitle !== undefined ? sanitizePlainText(dto.metaTitle) : undefined,
+			excerpt:
+				dto.excerpt !== undefined ? sanitizePlainText(dto.excerpt) : undefined,
+			metaTitle:
+				dto.metaTitle !== undefined
+					? sanitizePlainText(dto.metaTitle)
+					: undefined,
 			metaDescription:
 				dto.metaDescription !== undefined
 					? sanitizePlainText(dto.metaDescription)
@@ -132,8 +136,12 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		const post = postRepo.create({
 			...dto,
 			title: sanitizePlainText(dto.title),
-			excerpt: dto.excerpt !== undefined ? sanitizePlainText(dto.excerpt) : undefined,
-			metaTitle: dto.metaTitle !== undefined ? sanitizePlainText(dto.metaTitle) : undefined,
+			excerpt:
+				dto.excerpt !== undefined ? sanitizePlainText(dto.excerpt) : undefined,
+			metaTitle:
+				dto.metaTitle !== undefined
+					? sanitizePlainText(dto.metaTitle)
+					: undefined,
 			metaDescription:
 				dto.metaDescription !== undefined
 					? sanitizePlainText(dto.metaDescription)
@@ -204,7 +212,9 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			safeUpdates.metaTitle = sanitizePlainText(safeUpdates.metaTitle);
 		}
 		if (safeUpdates.metaDescription !== undefined) {
-			safeUpdates.metaDescription = sanitizePlainText(safeUpdates.metaDescription);
+			safeUpdates.metaDescription = sanitizePlainText(
+				safeUpdates.metaDescription,
+			);
 		}
 		const updated = await this.postsRepository.update(id, {
 			...safeUpdates,
@@ -278,7 +288,9 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			safeUpdates.metaTitle = sanitizePlainText(safeUpdates.metaTitle);
 		}
 		if (safeUpdates.metaDescription !== undefined) {
-			safeUpdates.metaDescription = sanitizePlainText(safeUpdates.metaDescription);
+			safeUpdates.metaDescription = sanitizePlainText(
+				safeUpdates.metaDescription,
+			);
 		}
 		Object.assign(post, {
 			...safeUpdates,
@@ -473,7 +485,11 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		});
 
 		if (wasPublished) {
-			await this.adjustCountsOnUnpublish(post.authorId, post.categoryId, tagIds);
+			await this.adjustCountsOnUnpublish(
+				post.authorId,
+				post.categoryId,
+				tagIds,
+			);
 		}
 
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
@@ -641,9 +657,8 @@ export class PostsService extends BaseServiceAbstract<Post> {
 
 	async search(dto: SearchPostDto): Promise<FindAllResponse<Post>> {
 		const limit = dto.limit || 10;
-		const offset = dto.offset !== undefined
-			? dto.offset
-			: ((dto.page || 1) - 1) * limit;
+		const offset =
+			dto.offset !== undefined ? dto.offset : ((dto.page || 1) - 1) * limit;
 
 		const query: QueryPostDto = {
 			search: dto.q,
@@ -665,7 +680,11 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		];
 
 		for (const post of posts) {
-			const lastmod = (post.updated_at || post.publishedAt || new Date()).toISOString();
+			const lastmod = (
+				post.updated_at ||
+				post.publishedAt ||
+				new Date()
+			).toISOString();
 			urls.push(
 				`  <url>\n    <loc>${baseUrl}/posts/${post.slug}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`,
 			);
@@ -816,7 +835,10 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		return category;
 	}
 
-	private async generateSlug(title: string, excludeId?: string): Promise<string> {
+	private async generateSlug(
+		title: string,
+		excludeId?: string,
+	): Promise<string> {
 		return generateUniqueSlug(title, (s) =>
 			this.postsRepository.checkSlugExists(s, excludeId),
 		);

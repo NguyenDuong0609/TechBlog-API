@@ -20,7 +20,6 @@ import {
 	ApiBody,
 	ApiOperation,
 	ApiParam,
-	ApiQuery,
 	ApiTags,
 } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
@@ -108,7 +107,9 @@ export class PostsController {
 	// 6. SITEMAP XML
 	@Get('sitemap.xml')
 	@Header('Content-Type', 'application/xml')
-	@ApiOperation({ summary: 'Generate public SEO sitemap XML of published posts' })
+	@ApiOperation({
+		summary: 'Generate public SEO sitemap XML of published posts',
+	})
 	async getSitemap() {
 		return this.postsService.generateSitemapXml();
 	}
@@ -293,7 +294,9 @@ export class PostsController {
 	@UseGuards(JwtAccessTokenGuard, RolesGuard)
 	@Roles(USER_ROLE.ADMIN)
 	@ApiSuccessMessage('POST_PUBLISHED')
-	@ApiOperation({ summary: 'Admin publish post directly (DRAFT/PENDING -> PUBLISHED)' })
+	@ApiOperation({
+		summary: 'Admin publish post directly (DRAFT/PENDING -> PUBLISHED)',
+	})
 	@ApiParam({ name: 'id', description: 'Post UUID' })
 	async publish(
 		@Param('id', ParseUUIDPipe) id: string,
@@ -355,7 +358,9 @@ export class PostsController {
 	@UseGuards(JwtAccessTokenGuard, RolesGuard)
 	@Roles(USER_ROLE.ADMIN)
 	@ApiSuccessMessage('POST_APPROVED')
-	@ApiOperation({ summary: 'Admin approve pending post (PENDING -> PUBLISHED)' })
+	@ApiOperation({
+		summary: 'Admin approve pending post (PENDING -> PUBLISHED)',
+	})
 	@ApiParam({ name: 'id', description: 'Post UUID' })
 	async approve(
 		@Param('id', ParseUUIDPipe) id: string,
@@ -433,4 +438,3 @@ export class PostsController {
 		return post;
 	}
 }
-

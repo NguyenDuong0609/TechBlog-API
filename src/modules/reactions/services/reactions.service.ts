@@ -1,8 +1,4 @@
-import {
-	Injectable,
-	NotFoundException,
-	Optional,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PostReaction } from '../entities/post-reaction.entity';
@@ -111,4 +107,3 @@ export class ReactionsService {
 		return post?.reactionCount ?? 0;
 	}
 }
-

@@ -23,7 +23,9 @@ export const PostStatusTransitionMap: Record<
 	},
 };
 
-export function extractRoleName(role?: string | { name?: string }): string | undefined {
+export function extractRoleName(
+	role?: string | { name?: string },
+): string | undefined {
 	return typeof role === 'object' ? role?.name : role;
 }
 
@@ -46,4 +48,3 @@ export function assertTransition(
 		);
 	}
 }
-

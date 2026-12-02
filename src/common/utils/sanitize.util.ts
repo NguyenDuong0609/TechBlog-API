@@ -62,7 +62,11 @@ function isSafeImageSrc(raw: unknown): raw is string {
 	if (normalized.startsWith('data:image/svg+xml')) {
 		return false;
 	}
-	if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=]+$/i.test(normalized)) {
+	if (
+		/^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=]+$/i.test(
+			normalized,
+		)
+	) {
 		return true;
 	}
 	return (
@@ -109,10 +113,15 @@ function sanitizeMarks(marks: unknown): Array<Record<string, any>> | undefined {
 		} else if (type === 'textStyle' || type === 'highlight') {
 			const attrs = (mark as Record<string, any>).attrs || {};
 			const safeAttrs: Record<string, any> = {};
-			if (typeof attrs.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(attrs.color.trim())) {
+			if (
+				typeof attrs.color === 'string' &&
+				/^#[0-9a-fA-F]{3,8}$/.test(attrs.color.trim())
+			) {
 				safeAttrs.color = attrs.color.trim();
 			}
-			clean.push(Object.keys(safeAttrs).length ? { type, attrs: safeAttrs } : { type });
+			clean.push(
+				Object.keys(safeAttrs).length ? { type, attrs: safeAttrs } : { type },
+			);
 		} else {
 			clean.push({ type });
 		}
@@ -136,7 +145,10 @@ function sanitizeNodeAttrs(
 			};
 		}
 		case 'codeBlock': {
-			if (typeof attrs.language === 'string' && /^[a-zA-Z0-9_-]{1,32}$/.test(attrs.language)) {
+			if (
+				typeof attrs.language === 'string' &&
+				/^[a-zA-Z0-9_-]{1,32}$/.test(attrs.language)
+			) {
 				return { language: attrs.language };
 			}
 			return undefined;
@@ -146,8 +158,10 @@ function sanitizeNodeAttrs(
 				return null as any; // signal to drop unsafe image node
 			}
 			const safe: Record<string, any> = { src: attrs.src.trim() };
-			if (typeof attrs.alt === 'string') safe.alt = sanitizePlainText(attrs.alt);
-			if (typeof attrs.title === 'string') safe.title = sanitizePlainText(attrs.title);
+			if (typeof attrs.alt === 'string')
+				safe.alt = sanitizePlainText(attrs.alt);
+			if (typeof attrs.title === 'string')
+				safe.title = sanitizePlainText(attrs.title);
 			return safe;
 		}
 		case 'orderedList': {
@@ -157,8 +171,10 @@ function sanitizeNodeAttrs(
 		case 'tableCell':
 		case 'tableHeader': {
 			const safe: Record<string, any> = {};
-			if (Number.isInteger(attrs.colspan) && attrs.colspan > 0) safe.colspan = attrs.colspan;
-			if (Number.isInteger(attrs.rowspan) && attrs.rowspan > 0) safe.rowspan = attrs.rowspan;
+			if (Number.isInteger(attrs.colspan) && attrs.colspan > 0)
+				safe.colspan = attrs.colspan;
+			if (Number.isInteger(attrs.rowspan) && attrs.rowspan > 0)
+				safe.rowspan = attrs.rowspan;
 			return Object.keys(safe).length ? safe : undefined;
 		}
 		default:
@@ -221,7 +237,12 @@ export function sanitizeTipTapDoc(
 	doc: Record<string, any>,
 	options?: { maxDepth?: number; maxSizeBytes?: number },
 ): Record<string, any> {
-	if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.type !== 'doc') {
+	if (
+		!doc ||
+		typeof doc !== 'object' ||
+		Array.isArray(doc) ||
+		doc.type !== 'doc'
+	) {
 		throw new BadRequestException('Invalid TipTap document');
 	}
 

@@ -143,7 +143,11 @@ export class CommentsService {
 			authorId,
 			parentId: createDto.parentId,
 		};
-		this.socketService?.emitToPost(created.postId, 'new_comment', commentPayload);
+		this.socketService?.emitToPost(
+			created.postId,
+			'new_comment',
+			commentPayload,
+		);
 
 		// Send In-App & Realtime Notification
 		if (createDto.parentId && parentAuthorId && parentAuthorId !== authorId) {
@@ -347,7 +351,11 @@ export class CommentsService {
 		return saved;
 	}
 
-	async hide(commentId: string, adminId: string, reason: string): Promise<Comment> {
+	async hide(
+		commentId: string,
+		adminId: string,
+		reason: string,
+	): Promise<Comment> {
 		const comment = await this.commentRepository.findOneBy({ id: commentId });
 		if (!comment) {
 			throw new NotFoundException(`Comment #${commentId} not found`);
@@ -367,7 +375,7 @@ export class CommentsService {
 		return saved;
 	}
 
-	async unhide(commentId: string, adminId: string): Promise<Comment> {
+	async unhide(commentId: string, _adminId: string): Promise<Comment> {
 		const comment = await this.commentRepository.findOneBy({ id: commentId });
 		if (!comment) {
 			throw new NotFoundException(`Comment #${commentId} not found`);
