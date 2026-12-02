@@ -9,6 +9,7 @@ import {
 	UseGuards,
 	Req,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
 	ApiTags,
@@ -34,6 +35,12 @@ export class MediaController {
 	constructor(private readonly mediaService: MediaService) {}
 
 	@Post('upload')
+	@Throttle({
+		default: {
+			limit: Number(process.env.MEDIA_UPLOAD_THROTTLE_LIMIT) || 10,
+			ttl: Number(process.env.MEDIA_UPLOAD_THROTTLE_TTL_MS) || 60000,
+		},
+	})
 	@ApiSuccessMessage('MEDIA_UPLOADED')
 	@ApiOperation({ summary: 'Upload a file to S3' })
 	@ApiConsumes('multipart/form-data')

@@ -260,6 +260,12 @@ export class PostsController {
 
 	// 9. SUBMIT FOR REVIEW (DRAFT -> PENDING)
 	@Post(':id/submit')
+	@Throttle({
+		default: {
+			limit: Number(process.env.POST_SUBMIT_THROTTLE_LIMIT) || 5,
+			ttl: Number(process.env.POST_SUBMIT_THROTTLE_TTL_MS) || 60000,
+		},
+	})
 	@ApiBearerAuth('token')
 	@UseGuards(JwtAccessTokenGuard, RolesGuard)
 	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)

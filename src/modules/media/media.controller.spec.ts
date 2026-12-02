@@ -60,4 +60,17 @@ describe('MediaController', () => {
 			false,
 		);
 	});
+
+	it('applies @Throttle rate limit on uploadFile endpoint', () => {
+		const limit = Reflect.getMetadata(
+			'THROTTLER:LIMITdefault',
+			MediaController.prototype.uploadFile,
+		);
+		const ttl = Reflect.getMetadata(
+			'THROTTLER:TTLdefault',
+			MediaController.prototype.uploadFile,
+		);
+		expect(limit).toBeGreaterThan(0);
+		expect(ttl).toBeGreaterThan(0);
+	});
 });

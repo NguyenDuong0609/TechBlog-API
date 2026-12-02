@@ -85,6 +85,20 @@ describe('MediaService', () => {
 		expect(s3.uploadFile).not.toHaveBeenCalled();
 	});
 
+	it('rejects an executable disguised with image/png MIME type', async () => {
+		await expect(
+			service.uploadFile(
+				jpegFile({
+					originalname: 'malware.exe',
+					mimetype: 'image/png',
+					buffer: Buffer.from([0x4d, 0x5a, 0x90, 0x00]),
+				}),
+				'owner',
+			),
+		).rejects.toThrow('File content does not match an allowed type');
+		expect(s3.uploadFile).not.toHaveBeenCalled();
+	});
+
 	it('cleans up storage and soft-deletes metadata if image processing enqueue fails', async () => {
 		repository.create = jest
 			.fn()

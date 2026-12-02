@@ -40,6 +40,10 @@ Danh sách đầy đủ các biến môi trường cấu hình hệ thống.
 | `REDIS_DB` | number | `0` | No | Redis logical database |
 | `APP_CACHE_PREFIX` | string | `nestjs-base` | No | Cache key prefix |
 | `NOTIFICATION_RETENTION_DAYS` | number | `30` | No | Days to retain read notifications before cleanup (`0` disables) |
+| `MEDIA_UPLOAD_THROTTLE_LIMIT` | number | `10` | No | Max upload requests per TTL window |
+| `MEDIA_UPLOAD_THROTTLE_TTL_MS` | number | `60000` | No | Upload throttle window in milliseconds |
+| `POST_SUBMIT_THROTTLE_LIMIT` | number | `5` | No | Max post submit requests per TTL window |
+| `POST_SUBMIT_THROTTLE_TTL_MS` | number | `60000` | No | Post submit throttle window in milliseconds |
 
 ### JWT Authentication
 

@@ -1,4 +1,4 @@
-﻿import * as Joi from 'joi';
+import * as Joi from 'joi';
 
 export const validationSchema = Joi.object({
 	// Application
@@ -67,6 +67,10 @@ export const validationSchema = Joi.object({
 		}),
 	AUDIT_RETENTION_DAYS: Joi.number().integer().min(0).max(36500).default(0),
 	NOTIFICATION_RETENTION_DAYS: Joi.number().integer().min(0).max(36500).default(30),
+	MEDIA_UPLOAD_THROTTLE_LIMIT: Joi.number().integer().min(1).default(10),
+	MEDIA_UPLOAD_THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(60000),
+	POST_SUBMIT_THROTTLE_LIMIT: Joi.number().integer().min(1).default(5),
+	POST_SUBMIT_THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(60000),
 	ENABLE_PGAUDIT: Joi.boolean().default(false),
 	ENABLE_ACCOUNT_EMAIL_FLOWS: Joi.boolean()
 		.default(false)

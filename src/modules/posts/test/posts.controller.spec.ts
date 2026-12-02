@@ -128,4 +128,17 @@ describe('PostsController', () => {
 
 		expect(mockPostsService.notifyAfterApprove).not.toHaveBeenCalled();
 	});
+
+	it('applies @Throttle rate limit on submit endpoint', () => {
+		const limit = Reflect.getMetadata(
+			'THROTTLER:LIMITdefault',
+			PostsController.prototype.submit,
+		);
+		const ttl = Reflect.getMetadata(
+			'THROTTLER:TTLdefault',
+			PostsController.prototype.submit,
+		);
+		expect(limit).toBeGreaterThan(0);
+		expect(ttl).toBeGreaterThan(0);
+	});
 });
