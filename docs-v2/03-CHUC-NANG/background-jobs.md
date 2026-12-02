@@ -196,6 +196,10 @@ await queueService.addNotificationJob({
 });
 ```
 
+**Blog Fan-out & Cleanup Jobs (`notification-queue`):**
+- `post-published-fanout`: Enqueued **after** the publish/approve DB transaction commits (only on the first publish of a post when `publishedAt` was previously null). Queries author followers (`NEW_POST_FROM_FOLLOWING`, in-app + email) and category subscribers (`NEW_POST_IN_CATEGORY`, in-app only, excluding author and already-notified followers) in batches of 500 via `NotificationsService.createMany`.
+- `cleanup-old-notifications`: Scheduled daily (`0 3 * * *`) to delete read notifications (`isRead = true`) older than `NOTIFICATION_RETENTION_DAYS` days (default `30`, `0` disables).
+
 ## Endpoints
 
 ### GET /queues/:name/status

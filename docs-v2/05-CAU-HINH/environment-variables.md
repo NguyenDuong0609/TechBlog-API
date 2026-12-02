@@ -39,6 +39,7 @@ Danh sách đầy đủ các biến môi trường cấu hình hệ thống.
 | `REDIS_PASSWORD` | string | - | No | Redis password (required in production, min 16 chars) |
 | `REDIS_DB` | number | `0` | No | Redis logical database |
 | `APP_CACHE_PREFIX` | string | `nestjs-base` | No | Cache key prefix |
+| `NOTIFICATION_RETENTION_DAYS` | number | `30` | No | Days to retain read notifications before cleanup (`0` disables) |
 
 ### JWT Authentication
 
