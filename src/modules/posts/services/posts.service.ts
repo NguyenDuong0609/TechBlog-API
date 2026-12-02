@@ -28,6 +28,7 @@ import { FindAllResponse } from 'src/types/common.type';
 import { TagsService } from '../../tags/services/tags.service';
 import { NotificationsService } from '../../notifications/services/notifications.service';
 import { QueueService } from '../../queue/queue.service';
+import { assertTransition } from '../state-machine/post-status.state-machine';
 
 export const POSTS_CACHE_NAMESPACE = 'posts';
 const POSTS_CACHE_TTL_MS = 30_000;
@@ -165,8 +166,9 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			await this.verifyCategory(dto.categoryId);
 		}
 
+		const safeUpdates = this.pickAllowedUpdateFields(dto);
 		const updated = await this.postsRepository.update(id, {
-			...dto,
+			...safeUpdates,
 			slug,
 			readingTime,
 			tags,
@@ -222,8 +224,9 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			}
 		}
 
+		const safeUpdates = this.pickAllowedUpdateFields(dto);
 		Object.assign(post, {
-			...dto,
+			...safeUpdates,
 			slug,
 			readingTime,
 		});
@@ -341,10 +344,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		const post = await this.postsRepository.findOneById(id);
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
 		this.assertOwnershipOrAdmin(post, currentUser);
-
-		if (post.status !== PostStatus.DRAFT) {
-			throw new BadRequestException('Only DRAFT posts can be submitted for review');
-		}
+		assertTransition(post.status, PostStatus.PENDING, currentUser.role);
 
 		const updated = await this.postsRepository.update(id, {
 			status: PostStatus.PENDING,
@@ -387,13 +387,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		const post = await postRepo.findOneBy({ id });
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
 		this.assertOwnershipOrAdmin(post, currentUser);
-
-		if (
-			post.status !== PostStatus.DRAFT &&
-			post.status !== PostStatus.PENDING
-		) {
-			throw new BadRequestException('Only DRAFT or PENDING posts can be published');
-		}
+		assertTransition(post.status, PostStatus.PUBLISHED, currentUser.role);
 
 		const isFirstPublish = !post.publishedAt;
 		post.status = PostStatus.PUBLISHED;
@@ -417,6 +411,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		const post = await this.postsRepository.findOneById(id);
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
 		this.assertOwnershipOrAdmin(post, currentUser);
+		assertTransition(post.status, PostStatus.ARCHIVED, currentUser.role);
 
 		const wasPublished = post.status === PostStatus.PUBLISHED;
 		const updated = await this.postsRepository.update(id, {
@@ -459,10 +454,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		const postRepo = manager.getRepository(Post);
 		const post = await postRepo.findOneBy({ id });
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
-
-		if (post.status !== PostStatus.PENDING) {
-			throw new BadRequestException('Only PENDING posts can be approved');
-		}
+		assertTransition(post.status, PostStatus.PUBLISHED, USER_ROLE.ADMIN);
 
 		const isFirstPublish = !post.publishedAt;
 		post.status = PostStatus.PUBLISHED;
@@ -500,10 +492,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		const postRepo = manager.getRepository(Post);
 		const post = await postRepo.findOneBy({ id });
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
-
-		if (post.status !== PostStatus.PENDING) {
-			throw new BadRequestException('Only PENDING posts can be rejected');
-		}
+		assertTransition(post.status, PostStatus.DRAFT, USER_ROLE.ADMIN);
 
 		post.status = PostStatus.DRAFT;
 		post.rejectReason = trimmedReason;
@@ -677,6 +666,26 @@ export class PostsService extends BaseServiceAbstract<Post> {
 
 	async findAllAdmin(query: QueryPostDto): Promise<FindAllResponse<Post>> {
 		return this.postsRepository.findAllAdmin(query);
+	}
+
+	private pickAllowedUpdateFields(dto: UpdatePostDto): Partial<Post> {
+		const allowed: Partial<Post> = {};
+		const fields: Array<keyof UpdatePostDto> = [
+			'title',
+			'excerpt',
+			'coverImage',
+			'content',
+			'level',
+			'categoryId',
+			'metaTitle',
+			'metaDescription',
+		];
+		for (const field of fields) {
+			if (dto[field] !== undefined) {
+				(allowed as any)[field] = dto[field];
+			}
+		}
+		return allowed;
 	}
 
 	private assertOwnershipOrAdmin(

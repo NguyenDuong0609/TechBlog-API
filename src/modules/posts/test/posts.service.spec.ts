@@ -42,9 +42,17 @@ describe('PostsService', () => {
 			incrementView: jest.fn().mockResolvedValue(undefined),
 		};
 
+		const qbMock = {
+			update: jest.fn().mockReturnThis(),
+			set: jest.fn().mockReturnThis(),
+			where: jest.fn().mockReturnThis(),
+			execute: jest.fn().mockResolvedValue(undefined),
+		};
+
 		mockCategoryRepo = {
 			findOneBy: jest.fn().mockResolvedValue({ id: 'cat-1', name: 'Tech' }),
 			increment: jest.fn().mockResolvedValue(undefined),
+			createQueryBuilder: jest.fn().mockReturnValue(qbMock),
 		};
 
 		mockTagRepo = {
@@ -54,6 +62,7 @@ describe('PostsService', () => {
 		mockUserRepo = {
 			increment: jest.fn().mockResolvedValue(undefined),
 			find: jest.fn().mockResolvedValue([{ id: 'admin-1' }, { id: 'admin-2' }]),
+			createQueryBuilder: jest.fn().mockReturnValue(qbMock),
 		};
 
 		mockTagsService = {
@@ -340,7 +349,7 @@ describe('PostsService', () => {
 			title: 'Archived Post',
 			slug: 'archived-post',
 			authorId: 'author-1',
-			status: PostStatus.DRAFT,
+			status: PostStatus.PUBLISHED,
 		});
 		mockPostsRepo.update.mockResolvedValue({
 			id: 'post-1',
@@ -366,6 +375,59 @@ describe('PostsService', () => {
 				}),
 			}),
 		);
+	});
+
+	it('should reject archiving a DRAFT post via state machine', async () => {
+		mockPostsRepo.findOneById.mockResolvedValue({
+			id: 'post-1',
+			authorId: 'author-1',
+			status: PostStatus.DRAFT,
+		});
+
+		await expect(
+			service.archive('post-1', {
+				id: 'author-1',
+				role: { name: USER_ROLE.AUTHOR },
+			}),
+		).rejects.toThrow(BadRequestException);
+	});
+
+	it('should ignore sensitive fields like status, authorId, publishedAt in updateInTransaction', async () => {
+		const postEntity: any = {
+			id: 'post-1',
+			title: 'Original',
+			slug: 'original',
+			authorId: 'author-1',
+			status: PostStatus.DRAFT,
+			publishedAt: null,
+			rejectReason: 'Fix typo',
+			tags: [],
+		};
+		const mockManager = {
+			getRepository: jest.fn().mockReturnValue({
+				findOne: jest.fn().mockResolvedValue(postEntity),
+				save: jest.fn().mockImplementation((p) => Promise.resolve(p)),
+			}),
+		} as any;
+
+		const saved = await service.updateInTransaction(
+			'post-1',
+			{
+				title: 'Updated Title',
+				status: PostStatus.PUBLISHED,
+				authorId: 'hacker-id',
+				publishedAt: new Date(),
+				rejectReason: null,
+			} as any,
+			{ id: 'author-1', role: { name: USER_ROLE.AUTHOR } },
+			mockManager,
+		);
+
+		expect(saved.title).toBe('Updated Title');
+		expect(saved.status).toBe(PostStatus.DRAFT);
+		expect(saved.authorId).toBe('author-1');
+		expect(saved.publishedAt).toBeNull();
+		expect(saved.rejectReason).toBe('Fix typo');
 	});
 
 	it('should increment view count when querying post by slug', async () => {
