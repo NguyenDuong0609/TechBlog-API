@@ -1,8 +1,9 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Comment } from './entities/comment.entity';
 import { CommentClosure } from './entities/comment-closure.entity';
 import { Post } from '../posts/entities/post.entity';
 import { CommentsService } from './comments.service';
+import { PostStatus } from '@common/enums';
 
 describe('CommentsService', () => {
 	let service: CommentsService;
@@ -27,7 +28,13 @@ describe('CommentsService', () => {
 			findOne: jest.fn(),
 		};
 		postRepository = {
-			findOneBy: jest.fn().mockResolvedValue({ id: 'post-id', authorId: 'author-id', title: 'Post Title', slug: 'post-title' }),
+			findOneBy: jest.fn().mockResolvedValue({
+				id: 'post-id',
+				authorId: 'author-id',
+				title: 'Post Title',
+				slug: 'post-title',
+				status: PostStatus.PUBLISHED,
+			}),
 			increment: jest.fn().mockResolvedValue(true),
 			createQueryBuilder: jest.fn(() => ({
 				update: jest.fn().mockReturnThis(),
@@ -89,6 +96,35 @@ describe('CommentsService', () => {
 				'user-id',
 			),
 		).rejects.toBeInstanceOf(ForbiddenException);
+	});
+
+	it.each([
+		PostStatus.DRAFT,
+		PostStatus.PENDING,
+		PostStatus.ARCHIVED,
+	])('rejects commenting on %s post with 404', async (status) => {
+		postRepository.findOneBy.mockResolvedValue({
+			id: 'post-id',
+			status,
+		});
+
+		await expect(
+			service.createComment(
+				{ content: 'Sneaky comment', postId: 'post-id' },
+				'user-id',
+			),
+		).rejects.toBeInstanceOf(NotFoundException);
+	});
+
+	it('rejects commenting when post does not exist with 404', async () => {
+		postRepository.findOneBy.mockResolvedValue(null);
+
+		await expect(
+			service.createComment(
+				{ content: 'Missing post comment', postId: 'missing-id' },
+				'user-id',
+			),
+		).rejects.toBeInstanceOf(NotFoundException);
 	});
 
 	it('allows only the comment author or an admin to delete a comment', async () => {

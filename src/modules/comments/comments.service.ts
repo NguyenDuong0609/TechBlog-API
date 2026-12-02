@@ -18,7 +18,7 @@ import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.bui
 import { instanceToPlain } from 'class-transformer';
 import { SocketService } from '../socket/services/socket.service';
 import { NotificationsService } from '../notifications/services/notifications.service';
-import { NotificationType } from '@common/enums';
+import { NotificationType, PostStatus } from '@common/enums';
 
 const COMMENTS_CACHE_NAMESPACE = 'comments';
 const COMMENTS_CACHE_TTL_MS = 30_000;
@@ -64,12 +64,13 @@ export class CommentsService {
 				const postRepo = manager.getRepository(Post);
 
 				const post = await postRepo.findOneBy({ id: createDto.postId });
-				if (post) {
-					postAuthorId = post.authorId;
-					postTitle = post.title;
-					postSlug = post.slug;
-					await postRepo.increment({ id: post.id }, 'commentCount', 1);
+				if (!post || post.status !== PostStatus.PUBLISHED) {
+					throw new NotFoundException('Post not found');
 				}
+				postAuthorId = post.authorId;
+				postTitle = post.title;
+				postSlug = post.slug;
+				await postRepo.increment({ id: post.id }, 'commentCount', 1);
 
 				const comment = commentRepo.create({
 					content: createDto.content,
