@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Post } from './entities/post.entity';
+import { PostModerationLog } from './entities/post-moderation-log.entity';
+import { PostRevision } from './entities/post-revision.entity';
 import { Category } from '../categories/entities/category.entity';
 import { Tag } from '../tags/entities/tag.entity';
 import { User } from '../users/entities/user.entity';
@@ -16,7 +18,14 @@ import { QueueModule } from '../queue/queue.module';
 
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([Post, Category, Tag, User]),
+		TypeOrmModule.forFeature([
+			Post,
+			PostModerationLog,
+			PostRevision,
+			Category,
+			Tag,
+			User,
+		]),
 		AuditLogModule,
 		CategoriesModule,
 		TagsModule,
@@ -32,4 +41,3 @@ import { QueueModule } from '../queue/queue.module';
 	exports: [PostsService, 'PostsRepositoryInterface'],
 })
 export class PostsModule {}
-

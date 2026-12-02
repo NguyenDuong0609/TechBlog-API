@@ -29,7 +29,10 @@ export class Post extends BaseEntity {
 	@Column({ type: 'varchar', length: 255, unique: true })
 	slug: string;
 
-	@Column({ type: 'jsonb', default: () => `'{"type":"doc","content":[]}'::jsonb` })
+	@Column({
+		type: 'jsonb',
+		default: () => `'{"type":"doc","content":[]}'::jsonb`,
+	})
 	content: Record<string, any>;
 
 	@Column({ type: 'text', nullable: true })
@@ -73,6 +76,19 @@ export class Post extends BaseEntity {
 	@Column({ type: 'timestamptz', nullable: true })
 	publishedAt?: Date;
 
+	@Column({ type: 'timestamptz', nullable: true })
+	submittedAt?: Date;
+
+	@Column({ type: 'uuid', nullable: true })
+	approvedById?: string;
+
+	@ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+	@JoinColumn({ name: 'approvedById' })
+	approvedBy?: User;
+
+	@Column({ type: 'timestamptz', nullable: true })
+	approvedAt?: Date;
+
 	@Column({ type: 'varchar', length: 255, nullable: true })
 	metaTitle?: string;
 
@@ -110,4 +126,3 @@ export class Post extends BaseEntity {
 	@OneToMany(() => SeriesPost, (seriesPost) => seriesPost.post)
 	seriesPosts?: SeriesPost[];
 }
-
