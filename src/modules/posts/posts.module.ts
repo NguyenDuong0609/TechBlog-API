@@ -12,6 +12,7 @@ import { CategoriesModule } from '../categories/categories.module';
 import { TagsModule } from '../tags/tags.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FollowsModule } from '../follows/follows.module';
+import { QueueModule } from '../queue/queue.module';
 
 @Module({
 	imports: [
@@ -21,6 +22,7 @@ import { FollowsModule } from '../follows/follows.module';
 		TagsModule,
 		NotificationsModule,
 		FollowsModule,
+		QueueModule,
 	],
 	controllers: [PostsController],
 	providers: [

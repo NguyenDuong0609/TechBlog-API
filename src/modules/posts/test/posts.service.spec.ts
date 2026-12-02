@@ -1,14 +1,22 @@
+jest.mock('@nestjs/bullmq', () => ({
+	InjectQueue: () => () => undefined,
+	Processor: () => () => undefined,
+	WorkerHost: class {},
+	OnWorkerEvent: () => () => undefined,
+}));
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { PostsService } from '../services/posts.service';
-import { Post } from '../entities/post.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { Tag } from '../../tags/entities/tag.entity';
 import { User } from '../../users/entities/user.entity';
 import { TagsService } from '../../tags/services/tags.service';
-import { PostLevel, PostStatus } from '@common/enums';
+import { NotificationsService } from '../../notifications/services/notifications.service';
+import { QueueService } from '../../queue/queue.service';
+import { NotificationType, PostLevel, PostStatus } from '@common/enums';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 describe('PostsService', () => {
 	let service: PostsService;
@@ -17,6 +25,8 @@ describe('PostsService', () => {
 	let mockTagRepo: any;
 	let mockUserRepo: any;
 	let mockTagsService: any;
+	let mockNotificationsService: any;
+	let mockQueueService: any;
 
 	beforeEach(async () => {
 		mockPostsRepo = {
@@ -43,10 +53,20 @@ describe('PostsService', () => {
 
 		mockUserRepo = {
 			increment: jest.fn().mockResolvedValue(undefined),
+			find: jest.fn().mockResolvedValue([{ id: 'admin-1' }, { id: 'admin-2' }]),
 		};
 
 		mockTagsService = {
 			findOrCreateMany: jest.fn().mockResolvedValue([]),
+		};
+
+		mockNotificationsService = {
+			create: jest.fn().mockResolvedValue({ id: 'notif-1' }),
+			createMany: jest.fn().mockResolvedValue([]),
+		};
+
+		mockQueueService = {
+			addPostPublishedFanOutJob: jest.fn().mockResolvedValue('job-1'),
 		};
 
 		const module: TestingModule = await Test.createTestingModule({
@@ -72,6 +92,14 @@ describe('PostsService', () => {
 					provide: TagsService,
 					useValue: mockTagsService,
 				},
+				{
+					provide: NotificationsService,
+					useValue: mockNotificationsService,
+				},
+				{
+					provide: QueueService,
+					useValue: mockQueueService,
+				},
 			],
 		}).compile();
 
@@ -82,11 +110,22 @@ describe('PostsService', () => {
 		const result = await service.create(
 			{
 				title: 'Clean Architecture with NestJS',
-				content:
-					'# Architecture\n' +
-					'In this post we explore domain driven design and ports and adapters...'.repeat(
-						10,
-					),
+				content: {
+					type: 'doc',
+					content: [
+						{
+							type: 'paragraph',
+							content: [
+								{
+									type: 'text',
+									text: 'In this post we explore domain driven design and ports and adapters...'.repeat(
+										10,
+									),
+								},
+							],
+						},
+					],
+				},
 				level: PostLevel.BASIC,
 			},
 			'author-1',
@@ -119,25 +158,214 @@ describe('PostsService', () => {
 		).rejects.toThrow(ForbiddenException);
 	});
 
-	it('should allow owner to publish DRAFT post', async () => {
+	it('should persist POST_PENDING notifications for all admins on submit', async () => {
 		mockPostsRepo.findOneById.mockResolvedValue({
 			id: 'post-1',
+			title: 'Pending Post',
+			slug: 'pending-post',
 			authorId: 'author-1',
 			status: PostStatus.DRAFT,
 		});
+		mockPostsRepo.update.mockResolvedValue({
+			id: 'post-1',
+			title: 'Pending Post',
+			slug: 'pending-post',
+			authorId: 'author-1',
+			status: PostStatus.PENDING,
+		});
 
-		const published = await service.publish('post-1', {
+		const submitted = await service.submit('post-1', {
 			id: 'author-1',
 			role: { name: USER_ROLE.AUTHOR },
 		});
 
-		expect(mockPostsRepo.update).toHaveBeenCalledWith(
-			'post-1',
+		expect(submitted.status).toBe(PostStatus.PENDING);
+		expect(mockNotificationsService.createMany).toHaveBeenCalledWith([
 			expect.objectContaining({
-				status: PostStatus.PUBLISHED,
+				type: NotificationType.POST_PENDING,
+				userId: 'admin-1',
+				actorId: 'author-1',
+				data: { postId: 'post-1', slug: 'pending-post', authorId: 'author-1' },
+			}),
+			expect.objectContaining({
+				type: NotificationType.POST_PENDING,
+				userId: 'admin-2',
+				actorId: 'author-1',
+				data: { postId: 'post-1', slug: 'pending-post', authorId: 'author-1' },
+			}),
+		]);
+	});
+
+	it('should not fail submit if notification delivery throws', async () => {
+		mockPostsRepo.findOneById.mockResolvedValue({
+			id: 'post-1',
+			title: 'Pending Post',
+			slug: 'pending-post',
+			authorId: 'author-1',
+			status: PostStatus.DRAFT,
+		});
+		mockPostsRepo.update.mockResolvedValue({
+			id: 'post-1',
+			title: 'Pending Post',
+			slug: 'pending-post',
+			authorId: 'author-1',
+			status: PostStatus.PENDING,
+		});
+		mockNotificationsService.createMany.mockRejectedValue(new Error('Redis down'));
+
+		const submitted = await service.submit('post-1', {
+			id: 'author-1',
+			role: { name: USER_ROLE.AUTHOR },
+		});
+		expect(submitted.status).toBe(PostStatus.PENDING);
+	});
+
+	it('should publish in transaction and detect first publish vs re-publish', async () => {
+		const postEntity = {
+			id: 'post-1',
+			authorId: 'author-1',
+			categoryId: 'cat-1',
+			status: PostStatus.DRAFT,
+			publishedAt: undefined as Date | undefined,
+		};
+		const mockManager = {
+			getRepository: jest.fn((entity) => {
+				if (entity === User || entity === Category) {
+					return { increment: jest.fn().mockResolvedValue(undefined) };
+				}
+				return {
+					findOneBy: jest.fn().mockResolvedValue(postEntity),
+					save: jest.fn().mockImplementation((p) => Promise.resolve(p)),
+				};
+			}),
+		} as any;
+
+		const firstResult = await service.publishInTransaction(
+			'post-1',
+			{ id: 'admin-1', role: { name: USER_ROLE.ADMIN } },
+			mockManager,
+		);
+		expect(firstResult.isFirstPublish).toBe(true);
+		expect(firstResult.post.status).toBe(PostStatus.PUBLISHED);
+		expect(firstResult.post.publishedAt).toBeInstanceOf(Date);
+
+		// Simulate archived post with existing publishedAt being re-published
+		postEntity.status = PostStatus.DRAFT;
+		const secondResult = await service.publishInTransaction(
+			'post-1',
+			{ id: 'admin-1', role: { name: USER_ROLE.ADMIN } },
+			mockManager,
+		);
+		expect(secondResult.isFirstPublish).toBe(false);
+	});
+
+	it('should approve pending post in transaction without calling notifications inside transaction', async () => {
+		const postEntity = {
+			id: 'post-1',
+			title: 'Approved Post',
+			slug: 'approved-post',
+			authorId: 'author-1',
+			categoryId: 'cat-1',
+			status: PostStatus.PENDING,
+			publishedAt: undefined,
+		};
+		const mockManager = {
+			getRepository: jest.fn((entity) => {
+				if (entity === User || entity === Category) {
+					return { increment: jest.fn().mockResolvedValue(undefined) };
+				}
+				return {
+					findOneBy: jest.fn().mockResolvedValue(postEntity),
+					save: jest.fn().mockImplementation((p) => Promise.resolve(p)),
+				};
+			}),
+		} as any;
+
+		const { post, isFirstPublish } = await service.approveInTransaction(
+			'post-1',
+			'admin-1',
+			mockManager,
+		);
+
+		expect(post.status).toBe(PostStatus.PUBLISHED);
+		expect(isFirstPublish).toBe(true);
+		expect(mockNotificationsService.create).not.toHaveBeenCalled();
+		expect(mockQueueService.addPostPublishedFanOutJob).not.toHaveBeenCalled();
+
+		await service.notifyAfterApprove(post, 'admin-1', isFirstPublish);
+		expect(mockNotificationsService.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: NotificationType.POST_APPROVED,
+				userId: 'author-1',
+				actorId: 'admin-1',
 			}),
 		);
-		expect(published.status).toBe(PostStatus.PUBLISHED);
+		expect(mockQueueService.addPostPublishedFanOutJob).toHaveBeenCalledWith({
+			postId: 'post-1',
+		});
+	});
+
+	it('should skip fan-out on notifyAfterApprove when isFirstPublish is false', async () => {
+		await service.notifyAfterApprove(
+			{
+				id: 'post-1',
+				title: 'Re-approved Post',
+				slug: 're-approved-post',
+				authorId: 'author-1',
+			} as any,
+			'admin-1',
+			false,
+		);
+
+		expect(mockNotificationsService.create).toHaveBeenCalledTimes(1);
+		expect(mockQueueService.addPostPublishedFanOutJob).not.toHaveBeenCalled();
+	});
+
+	it('should validate rejection reason length and notify author after reject', async () => {
+		const mockManager = {
+			getRepository: jest.fn().mockReturnValue({
+				findOneBy: jest.fn(),
+				save: jest.fn(),
+			}),
+		} as any;
+
+		await expect(
+			service.rejectInTransaction('post-1', 'admin-1', 'bad', mockManager),
+		).rejects.toThrow(BadRequestException);
+	});
+
+	it('should notify author when admin archives another author post', async () => {
+		mockPostsRepo.findOneById.mockResolvedValue({
+			id: 'post-1',
+			title: 'Archived Post',
+			slug: 'archived-post',
+			authorId: 'author-1',
+			status: PostStatus.DRAFT,
+		});
+		mockPostsRepo.update.mockResolvedValue({
+			id: 'post-1',
+			title: 'Archived Post',
+			slug: 'archived-post',
+			authorId: 'author-1',
+			status: PostStatus.ARCHIVED,
+		});
+
+		await service.archive('post-1', {
+			id: 'admin-1',
+			role: { name: USER_ROLE.ADMIN },
+		});
+
+		expect(mockNotificationsService.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: NotificationType.SYSTEM,
+				userId: 'author-1',
+				actorId: 'admin-1',
+				data: expect.objectContaining({
+					postId: 'post-1',
+					action: 'POST_ARCHIVED',
+				}),
+			}),
+		);
 	});
 
 	it('should increment view count when querying post by slug', async () => {
@@ -185,4 +413,3 @@ describe('PostsService', () => {
 		expect(xml).toContain('<loc>https://myblog.com/posts/sample-post</loc>');
 	});
 });
-

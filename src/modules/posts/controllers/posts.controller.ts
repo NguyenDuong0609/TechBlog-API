@@ -281,36 +281,43 @@ export class PostsController {
 		return post;
 	}
 
-	// 10. PUBLISH POST (DIRECT PUBLISH)
+	// 10. PUBLISH POST (DIRECT PUBLISH - ADMIN ONLY)
 	@Post(':id/publish')
 	@ApiBearerAuth('token')
 	@UseGuards(JwtAccessTokenGuard, RolesGuard)
-	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)
+	@Roles(USER_ROLE.ADMIN)
 	@ApiSuccessMessage('POST_PUBLISHED')
-	@ApiOperation({ summary: 'Publish post directly (DRAFT/PENDING -> PUBLISHED)' })
+	@ApiOperation({ summary: 'Admin publish post directly (DRAFT/PENDING -> PUBLISHED)' })
 	@ApiParam({ name: 'id', description: 'Post UUID' })
 	async publish(
 		@Param('id', ParseUUIDPipe) id: string,
 		@Req() request: RequestWithUser,
 	) {
-		return this.dataSource.transaction(async (manager) => {
-			const post = await this.postsService.publishInTransaction(
-				id,
-				request.user,
-				manager,
-			);
-			await this.auditLog.recordEvent(
-				{
-					eventType: 'business',
-					action: 'POST_PUBLISHED',
-					actorUserId: request.user.id,
-					resourceType: 'Post',
-					resourceId: id,
-				},
-				manager,
-			);
-			return post;
-		});
+		const { post, isFirstPublish } = await this.dataSource.transaction(
+			async (manager) => {
+				const result = await this.postsService.publishInTransaction(
+					id,
+					request.user,
+					manager,
+				);
+				await this.auditLog.recordEvent(
+					{
+						eventType: 'business',
+						action: 'POST_PUBLISHED',
+						actorUserId: request.user.id,
+						resourceType: 'Post',
+						resourceId: id,
+					},
+					manager,
+				);
+				return result;
+			},
+		);
+
+		if (isFirstPublish) {
+			await this.postsService.enqueuePostPublishedFanOut(post.id);
+		}
+		return post;
 	}
 
 	// 11. ARCHIVE POST
@@ -348,24 +355,33 @@ export class PostsController {
 		@Param('id', ParseUUIDPipe) id: string,
 		@Req() request: RequestWithUser,
 	) {
-		return this.dataSource.transaction(async (manager) => {
-			const post = await this.postsService.approveInTransaction(
-				id,
-				request.user.id,
-				manager,
-			);
-			await this.auditLog.recordEvent(
-				{
-					eventType: 'business',
-					action: 'POST_APPROVED',
-					actorUserId: request.user.id,
-					resourceType: 'Post',
-					resourceId: id,
-				},
-				manager,
-			);
-			return post;
-		});
+		const { post, isFirstPublish } = await this.dataSource.transaction(
+			async (manager) => {
+				const result = await this.postsService.approveInTransaction(
+					id,
+					request.user.id,
+					manager,
+				);
+				await this.auditLog.recordEvent(
+					{
+						eventType: 'business',
+						action: 'POST_APPROVED',
+						actorUserId: request.user.id,
+						resourceType: 'Post',
+						resourceId: id,
+					},
+					manager,
+				);
+				return result;
+			},
+		);
+
+		await this.postsService.notifyAfterApprove(
+			post,
+			request.user.id,
+			isFirstPublish,
+		);
+		return post;
 	}
 
 	// 13. ADMIN REJECT
@@ -382,8 +398,8 @@ export class PostsController {
 		@Body() rejectDto: RejectPostDto,
 		@Req() request: RequestWithUser,
 	) {
-		return this.dataSource.transaction(async (manager) => {
-			const post = await this.postsService.rejectInTransaction(
+		const post = await this.dataSource.transaction(async (manager) => {
+			const rejected = await this.postsService.rejectInTransaction(
 				id,
 				request.user.id,
 				rejectDto.reason,
@@ -400,8 +416,15 @@ export class PostsController {
 				},
 				manager,
 			);
-			return post;
+			return rejected;
 		});
+
+		await this.postsService.notifyAfterReject(
+			post,
+			request.user.id,
+			rejectDto.reason,
+		);
+		return post;
 	}
 }
 

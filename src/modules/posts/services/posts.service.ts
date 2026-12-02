@@ -27,11 +27,12 @@ import { PostLevel, PostStatus, NotificationType } from '@common/enums';
 import { FindAllResponse } from 'src/types/common.type';
 import { TagsService } from '../../tags/services/tags.service';
 import { NotificationsService } from '../../notifications/services/notifications.service';
-import { FollowsService } from '../../follows/services/follows.service';
-import { SocketService } from '../../socket/services/socket.service';
+import { QueueService } from '../../queue/queue.service';
 
 export const POSTS_CACHE_NAMESPACE = 'posts';
 const POSTS_CACHE_TTL_MS = 30_000;
+const ADMIN_IDS_CACHE_NAMESPACE = 'admin-users';
+const ADMIN_IDS_CACHE_TTL_MS = 60_000;
 
 @Injectable()
 export class PostsService extends BaseServiceAbstract<Post> {
@@ -47,8 +48,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		private readonly tagsService: TagsService,
 		@Optional() private readonly cache?: AppCacheService,
 		@Optional() private readonly notificationsService?: NotificationsService,
-		@Optional() private readonly followsService?: FollowsService,
-		@Optional() private readonly socketService?: SocketService,
+		@Optional() private readonly queueService?: QueueService,
 	) {
 		super(postsRepository);
 	}
@@ -310,6 +310,30 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		return post;
 	}
 
+	async getAdminUserIds(): Promise<string[]> {
+		const fetchAdmins = async () => {
+			const admins = await this.userRepository.find({
+				where: {
+					isActive: true,
+					role: { name: USER_ROLE.ADMIN },
+				},
+				select: ['id'],
+			});
+			return admins.map((a) => a.id);
+		};
+
+		if (!this.cache) {
+			return fetchAdmins();
+		}
+
+		return this.cache.getOrSet(
+			ADMIN_IDS_CACHE_NAMESPACE,
+			'admin-ids',
+			ADMIN_IDS_CACHE_TTL_MS,
+			fetchAdmins,
+		);
+	}
+
 	async submit(
 		id: string,
 		currentUser: { id: string; role?: any },
@@ -327,39 +351,30 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		});
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
-		this.socketService?.emitToAdmins('new_notification', {
-			type: NotificationType.POST_PENDING,
-			title: 'Bài viết mới chờ duyệt',
-			message: `Bài viết "${updated.title}" vừa được gửi chờ quản trị viên duyệt.`,
-			data: { postId: updated.id, slug: updated.slug, authorId: updated.authorId },
-			createdAt: new Date(),
-		});
-
-		return updated;
-	}
-
-	async publish(
-		id: string,
-		currentUser: { id: string; role?: any },
-	): Promise<Post> {
-		const post = await this.postsRepository.findOneById(id);
-		if (!post) throw new NotFoundException(`Post #${id} not found`);
-		this.assertOwnershipOrAdmin(post, currentUser);
-
-		if (
-			post.status !== PostStatus.DRAFT &&
-			post.status !== PostStatus.PENDING
-		) {
-			throw new BadRequestException('Only DRAFT or PENDING posts can be published');
+		if (this.notificationsService) {
+			try {
+				const adminIds = await this.getAdminUserIds();
+				if (adminIds.length) {
+					await this.notificationsService.createMany(
+						adminIds.map((adminId) => ({
+							type: NotificationType.POST_PENDING,
+							title: 'Bài viết mới chờ duyệt',
+							message: `Bài viết "${updated.title}" vừa được gửi chờ quản trị viên duyệt.`,
+							userId: adminId,
+							actorId: currentUser.id,
+							data: {
+								postId: updated.id,
+								slug: updated.slug,
+								authorId: updated.authorId,
+							},
+						})),
+					);
+				}
+			} catch {
+				// Notification failure must not fail the main request
+			}
 		}
 
-		const updated = await this.postsRepository.update(id, {
-			status: PostStatus.PUBLISHED,
-			publishedAt: new Date(),
-		});
-
-		await this.adjustCountsOnPublish(post.authorId, post.categoryId);
-		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 		return updated;
 	}
 
@@ -367,7 +382,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		id: string,
 		currentUser: { id: string; role?: any },
 		manager: EntityManager,
-	): Promise<Post> {
+	): Promise<{ post: Post; isFirstPublish: boolean }> {
 		const postRepo = manager.getRepository(Post);
 		const post = await postRepo.findOneBy({ id });
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
@@ -380,8 +395,9 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			throw new BadRequestException('Only DRAFT or PENDING posts can be published');
 		}
 
+		const isFirstPublish = !post.publishedAt;
 		post.status = PostStatus.PUBLISHED;
-		post.publishedAt = new Date();
+		post.publishedAt = post.publishedAt ?? new Date();
 		const saved = await postRepo.save(post);
 
 		await this.adjustCountsOnPublishInTransaction(
@@ -391,9 +407,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
-		this.notifySubscribersOnPublish(saved).catch(() => {});
-
-		return saved;
+		return { post: saved, isFirstPublish };
 	}
 
 	async archive(
@@ -414,14 +428,34 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		}
 
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+
+		if (currentUser.id !== post.authorId && this.notificationsService) {
+			try {
+				await this.notificationsService.create({
+					type: NotificationType.SYSTEM,
+					title: 'Bài viết của bạn đã bị lưu trữ',
+					message: `Bài viết "${updated.title}" đã được quản trị viên chuyển sang trạng thái lưu trữ.`,
+					userId: post.authorId,
+					actorId: currentUser.id,
+					data: {
+						postId: updated.id,
+						slug: updated.slug,
+						action: 'POST_ARCHIVED',
+					},
+				});
+			} catch {
+				// Notification failure must not fail the main request
+			}
+		}
+
 		return updated;
 	}
 
 	async approveInTransaction(
 		id: string,
-		adminId: string,
+		_adminId: string,
 		manager: EntityManager,
-	): Promise<Post> {
+	): Promise<{ post: Post; isFirstPublish: boolean }> {
 		const postRepo = manager.getRepository(Post);
 		const post = await postRepo.findOneBy({ id });
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
@@ -430,8 +464,9 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			throw new BadRequestException('Only PENDING posts can be approved');
 		}
 
+		const isFirstPublish = !post.publishedAt;
 		post.status = PostStatus.PUBLISHED;
-		post.publishedAt = new Date();
+		post.publishedAt = post.publishedAt ?? new Date();
 		post.rejectReason = null;
 		const saved = await postRepo.save(post);
 
@@ -442,28 +477,26 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
-		this.notificationsService
-			?.create({
-				type: NotificationType.POST_APPROVED,
-				title: 'Bài viết của bạn đã được duyệt',
-				message: `Bài viết "${saved.title}" đã được duyệt và xuất bản.`,
-				userId: saved.authorId,
-				actorId: adminId,
-				data: { postId: saved.id, slug: saved.slug },
-			})
-			.catch(() => {});
-
-		this.notifySubscribersOnPublish(saved).catch(() => {});
-
-		return saved;
+		return { post: saved, isFirstPublish };
 	}
 
 	async rejectInTransaction(
 		id: string,
-		adminId: string,
+		_adminId: string,
 		reason: string,
 		manager: EntityManager,
 	): Promise<Post> {
+		const trimmedReason = reason?.trim();
+		if (
+			!trimmedReason ||
+			trimmedReason.length < 5 ||
+			trimmedReason.length > 1000
+		) {
+			throw new BadRequestException(
+				'Rejection reason must be between 5 and 1000 characters',
+			);
+		}
+
 		const postRepo = manager.getRepository(Post);
 		const post = await postRepo.findOneBy({ id });
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
@@ -473,63 +506,62 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		}
 
 		post.status = PostStatus.DRAFT;
-		post.rejectReason = reason;
+		post.rejectReason = trimmedReason;
 		const saved = await postRepo.save(post);
 
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
-		this.notificationsService
-			?.create({
-				type: NotificationType.POST_REJECTED,
-				title: 'Bài viết bị từ chối duyệt',
-				message: `Bài viết "${saved.title}" bị từ chối: ${reason}`,
-				userId: saved.authorId,
-				actorId: adminId,
-				data: { postId: saved.id, slug: saved.slug, reason },
-			})
-			.catch(() => {});
-
 		return saved;
 	}
 
-	private async notifySubscribersOnPublish(post: Post): Promise<void> {
-		if (!this.notificationsService || !this.followsService) return;
-
-		// 1. Notify author followers
-		const followerIds = await this.followsService.getFollowerIds(post.authorId);
-		for (const followerId of followerIds) {
-			this.notificationsService
-				.create({
-					type: NotificationType.NEW_POST_FROM_FOLLOWING,
-					title: 'Bài viết mới từ tác giả bạn theo dõi',
-					message: `Tác giả vừa đăng bài viết mới: "${post.title}"`,
-					userId: followerId,
-					actorId: post.authorId,
-					data: { postId: post.id, slug: post.slug },
-				})
-				.catch(() => {});
+	async notifyAfterApprove(
+		post: Post,
+		adminId: string,
+		isFirstPublish: boolean,
+	): Promise<void> {
+		try {
+			await this.notificationsService?.create({
+				type: NotificationType.POST_APPROVED,
+				title: 'Bài viết của bạn đã được duyệt',
+				message: `Bài viết "${post.title}" đã được duyệt và xuất bản.`,
+				userId: post.authorId,
+				actorId: adminId,
+				data: { postId: post.id, slug: post.slug },
+			});
+		} catch {
+			// Notification failure must not fail the main request
 		}
 
-		// 2. Notify category subscribers (excluding author and already notified followers)
-		if (post.categoryId) {
-			const subscriberIds = await this.followsService.getCategorySubscriberIds(post.categoryId);
-			const notifiedSet = new Set(followerIds);
-			notifiedSet.add(post.authorId);
+		if (isFirstPublish) {
+			await this.enqueuePostPublishedFanOut(post.id);
+		}
+	}
 
-			for (const subscriberId of subscriberIds) {
-				if (!notifiedSet.has(subscriberId)) {
-					this.notificationsService
-						.create({
-							type: NotificationType.NEW_POST_IN_CATEGORY,
-							title: 'Bài viết mới trong danh mục bạn theo dõi',
-							message: `Có bài viết mới: "${post.title}"`,
-							userId: subscriberId,
-							actorId: post.authorId,
-							data: { postId: post.id, slug: post.slug, categoryId: post.categoryId },
-						})
-						.catch(() => {});
-				}
-			}
+	async notifyAfterReject(
+		post: Post,
+		adminId: string,
+		reason: string,
+	): Promise<void> {
+		try {
+			await this.notificationsService?.create({
+				type: NotificationType.POST_REJECTED,
+				title: 'Bài viết bị từ chối duyệt',
+				message: `Bài viết "${post.title}" bị từ chối: ${reason.trim()}`,
+				userId: post.authorId,
+				actorId: adminId,
+				data: { postId: post.id, slug: post.slug, reason: reason.trim() },
+			});
+		} catch {
+			// Notification failure must not fail the main request
+		}
+	}
+
+	async enqueuePostPublishedFanOut(postId: string): Promise<void> {
+		if (!this.queueService) return;
+		try {
+			await this.queueService.addPostPublishedFanOutJob({ postId });
+		} catch {
+			// Enqueue failure must not fail the main request
 		}
 	}
 
