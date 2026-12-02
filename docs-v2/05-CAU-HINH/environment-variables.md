@@ -44,6 +44,9 @@ Danh sách đầy đủ các biến môi trường cấu hình hệ thống.
 | `MEDIA_UPLOAD_THROTTLE_TTL_MS` | number | `60000` | No | Upload throttle window in milliseconds |
 | `POST_SUBMIT_THROTTLE_LIMIT` | number | `5` | No | Max post submit requests per TTL window |
 | `POST_SUBMIT_THROTTLE_TTL_MS` | number | `60000` | No | Post submit throttle window in milliseconds |
+| `POST_MAX_REVISIONS` | number | `50` | No | Maximum revisions retained per post |
+| `POST_PREVIEW_TOKEN_TTL` | string | `24h` | No | Signed preview token TTL (e.g. `24h`, `60m`) |
+| `POST_PREVIEW_SECRET` | string | - | No | HMAC secret for preview tokens (falls back to `JWT_ACCESS_TOKEN_SECRET`) |
 
 ### JWT Authentication
 

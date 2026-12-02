@@ -549,3 +549,10 @@ Nếu không cần một module domain:
 - [Configuration - Feature Flags](../05-CAU-HINH/feature-flags.md)
 - [Architecture](../02-CODE-CHUC-NANG/architecture.md)
 - [API Reference](../04-API/api-reference.md)
+
+## Posts Moderation, Revisions & Preview (TechBlog)
+
+- **Lịch sử duyệt (`post_moderation_logs`)**: Lưu toàn bộ sự kiện `SUBMITTED`, `APPROVED`, `REJECTED`, `ARCHIVED`, `RESTORED`, `WITHDRAWN`, `PUBLISHED` trong cùng transaction với chuyển trạng thái.
+- **Khóa sửa khi `PENDING`**: Author sửa bài `PENDING` sẽ tự rút về `DRAFT` (ghi log `WITHDRAWN`, trả `withdrawnFromReview: true`); Admin sửa trực tiếp và ghi audit log.
+- **Lịch sử phiên bản (`post_revisions`)**: Lưu tối đa `POST_MAX_REVISIONS` (mặc định 50) bản ghi mỗi bài. Lưu ý: sửa bài `PUBLISHED` hiện được lưu vết bằng revision + audit log; luồng "bản sửa chờ duyệt" cho bài `PUBLISHED` nằm trong backlog.
+- **Preview bài chưa publish**: `GET /posts/:id/preview` (owner/admin) và `POST /posts/:id/preview-token` -> `GET /posts/preview/:token` (signed HMAC, không tăng `viewCount`).

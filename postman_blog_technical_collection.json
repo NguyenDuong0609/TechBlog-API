@@ -826,6 +826,163 @@
           }
         },
         {
+          "name": "Admin - Pending Posts Count",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/admin/pending-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "admin",
+                "pending-count"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Author/Admin - Get Moderation Logs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{createdPostId}}/moderation-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "{{createdPostId}}",
+                "moderation-logs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Author/Admin - Get Revisions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{createdPostId}}/revisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "{{createdPostId}}",
+                "revisions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Author/Admin - Restore Revision v1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{createdPostId}}/revisions/1/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "{{createdPostId}}",
+                "revisions",
+                "1",
+                "restore"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Author/Admin - Preview Post by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{createdPostId}}/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "{{createdPostId}}",
+                "preview"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Author/Admin - Create Preview Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{createdPostId}}/preview-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "{{createdPostId}}",
+                "preview-token"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Public - Preview Post by Token",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/posts/preview/{{previewToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "preview",
+                "{{previewToken}}"
+              ]
+            }
+          }
+        },
+        {
           "name": "Get Post Detail by Slug (Increments View)",
           "request": {
             "method": "GET",
