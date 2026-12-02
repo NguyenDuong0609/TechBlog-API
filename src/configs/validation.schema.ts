@@ -71,6 +71,9 @@ export const validationSchema = Joi.object({
 	MEDIA_UPLOAD_THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(60000),
 	POST_SUBMIT_THROTTLE_LIMIT: Joi.number().integer().min(1).default(5),
 	POST_SUBMIT_THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(60000),
+	POST_MAX_REVISIONS: Joi.number().integer().min(1).max(500).default(50),
+	POST_PREVIEW_TOKEN_TTL: Joi.string().default('24h'),
+	POST_PREVIEW_SECRET: Joi.string().allow('').optional(),
 	ENABLE_PGAUDIT: Joi.boolean().default(false),
 	ENABLE_ACCOUNT_EMAIL_FLOWS: Joi.boolean()
 		.default(false)

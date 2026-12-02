@@ -6,6 +6,7 @@ import {
 	Get,
 	Header,
 	Param,
+	ParseIntPipe,
 	ParseUUIDPipe,
 	Patch,
 	Post,
@@ -95,6 +96,16 @@ export class PostsController {
 		return this.postsService.findAllAdmin(query);
 	}
 
+	// 4b. ADMIN: PENDING POSTS COUNT
+	@Get('admin/pending-count')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN)
+	@ApiOperation({ summary: 'Admin get count of posts pending review' })
+	async getPendingCount() {
+		return this.postsService.getPendingCount();
+	}
+
 	// 5. FULL-TEXT SEARCH
 	@Get('search')
 	@ApiOperation({
@@ -112,6 +123,117 @@ export class PostsController {
 	})
 	async getSitemap() {
 		return this.postsService.generateSitemapXml();
+	}
+
+	// 6b. PUBLIC PREVIEW BY SIGNED TOKEN (MUST BE BEFORE :slug)
+	@Get('preview/:token')
+	@ApiOperation({
+		summary: 'Preview unpublished post via signed token (no view increment)',
+	})
+	@ApiParam({ name: 'token', description: 'Signed preview token' })
+	async previewByToken(@Param('token') token: string) {
+		return this.postsService.getPostByPreviewToken(token);
+	}
+
+	// 6c. OWNER/ADMIN PREVIEW BY ID
+	@Get(':id/preview')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)
+	@ApiOperation({
+		summary: 'Preview post by ID for owner/admin (no view increment)',
+	})
+	@ApiParam({ name: 'id', description: 'Post UUID' })
+	async previewById(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Req() request: RequestWithUser,
+	) {
+		return this.postsService.getPostPreview(id, request.user);
+	}
+
+	// 6d. CREATE SIGNED PREVIEW TOKEN
+	@Post(':id/preview-token')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)
+	@ApiOperation({
+		summary: 'Generate signed preview link token for unpublished post',
+	})
+	@ApiParam({ name: 'id', description: 'Post UUID' })
+	async createPreviewToken(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Req() request: RequestWithUser,
+	) {
+		return this.postsService.generatePreviewToken(id, request.user);
+	}
+
+	// 6e. MODERATION LOGS
+	@Get(':id/moderation-logs')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)
+	@ApiOperation({ summary: 'Get moderation history logs for a post' })
+	@ApiParam({ name: 'id', description: 'Post UUID' })
+	async getModerationLogs(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Req() request: RequestWithUser,
+	) {
+		return this.postsService.getModerationLogs(id, request.user);
+	}
+
+	// 6f. REVISIONS LIST
+	@Get(':id/revisions')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)
+	@ApiOperation({ summary: 'Get revision history for a post' })
+	@ApiParam({ name: 'id', description: 'Post UUID' })
+	async getRevisions(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Req() request: RequestWithUser,
+	) {
+		return this.postsService.getRevisions(id, request.user);
+	}
+
+	// 6g. RESTORE REVISION
+	@Post(':id/revisions/:version/restore')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN, USER_ROLE.AUTHOR)
+	@ApiSuccessMessage('POST_RESTORED')
+	@ApiOperation({
+		summary: 'Restore post content to a specific revision version',
+	})
+	@ApiParam({ name: 'id', description: 'Post UUID' })
+	@ApiParam({ name: 'version', description: 'Revision version number' })
+	async restoreRevision(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Param('version', ParseIntPipe) version: number,
+		@Req() request: RequestWithUser,
+	) {
+		return this.dataSource.transaction(async (manager) => {
+			const post = await this.postsService.restoreRevisionInTransaction(
+				id,
+				version,
+				request.user,
+				manager,
+			);
+			await this.auditLog.recordEvent(
+				{
+					eventType: 'business',
+					action: 'POST_REVISION_RESTORED',
+					actorUserId: request.user.id,
+					resourceType: 'Post',
+					resourceId: id,
+					metadata: {
+						version,
+						withdrawnFromReview: Boolean(post.withdrawnFromReview),
+					},
+				},
+				manager,
+			);
+			return post;
+		});
 	}
 
 	// 7. PUBLIC DETAIL BY SLUG OR ID
@@ -188,7 +310,10 @@ export class PostsController {
 					actorUserId: request.user.id,
 					resourceType: 'Post',
 					resourceId: id,
-					metadata: { changedFields: Object.keys(updateDto).length },
+					metadata: {
+						changedFields: Object.keys(updateDto).length,
+						withdrawnFromReview: Boolean(post.withdrawnFromReview),
+					},
 				},
 				manager,
 			);
@@ -277,14 +402,26 @@ export class PostsController {
 		@Param('id', ParseUUIDPipe) id: string,
 		@Req() request: RequestWithUser,
 	) {
-		const post = await this.postsService.submit(id, request.user);
-		await this.auditLog.recordEvent({
-			eventType: 'business',
-			action: 'POST_SUBMITTED_FOR_REVIEW',
-			actorUserId: request.user.id,
-			resourceType: 'Post',
-			resourceId: id,
+		const post = await this.dataSource.transaction(async (manager) => {
+			const submitted = await this.postsService.submit(
+				id,
+				request.user,
+				manager,
+			);
+			await this.auditLog.recordEvent(
+				{
+					eventType: 'business',
+					action: 'POST_SUBMITTED_FOR_REVIEW',
+					actorUserId: request.user.id,
+					resourceType: 'Post',
+					resourceId: id,
+				},
+				manager,
+			);
+			return submitted;
 		});
+
+		await this.postsService.notifyAdminsPending(post, request.user.id);
 		return post;
 	}
 
@@ -341,14 +478,26 @@ export class PostsController {
 		@Param('id', ParseUUIDPipe) id: string,
 		@Req() request: RequestWithUser,
 	) {
-		const post = await this.postsService.archive(id, request.user);
-		await this.auditLog.recordEvent({
-			eventType: 'business',
-			action: 'POST_ARCHIVED',
-			actorUserId: request.user.id,
-			resourceType: 'Post',
-			resourceId: id,
+		const post = await this.dataSource.transaction(async (manager) => {
+			const archived = await this.postsService.archive(
+				id,
+				request.user,
+				manager,
+			);
+			await this.auditLog.recordEvent(
+				{
+					eventType: 'business',
+					action: 'POST_ARCHIVED',
+					actorUserId: request.user.id,
+					resourceType: 'Post',
+					resourceId: id,
+				},
+				manager,
+			);
+			return archived;
 		});
+
+		await this.postsService.notifyAuthorArchived(post, request.user.id);
 		return post;
 	}
 

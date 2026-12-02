@@ -117,11 +117,32 @@ export class PostRepository
 			);
 		}
 
-		qb.orderBy('post.created_at', 'DESC');
+		if (
+			query.sort === 'submittedAt_asc' ||
+			(query.status === PostStatus.PENDING && !query.sort)
+		) {
+			qb.orderBy('post.submittedAt', 'ASC', 'NULLS LAST').addOrderBy(
+				'post.created_at',
+				'ASC',
+			);
+		} else if (query.sort === 'submittedAt_desc') {
+			qb.orderBy('post.submittedAt', 'DESC', 'NULLS LAST').addOrderBy(
+				'post.created_at',
+				'DESC',
+			);
+		} else {
+			qb.orderBy('post.created_at', 'DESC');
+		}
 		qb.skip(query.offset || 0).take(query.limit || 10);
 
 		const [items, count] = await qb.getManyAndCount();
 		return { items, count };
+	}
+
+	async countPending(): Promise<number> {
+		return this.postRepository.count({
+			where: { status: PostStatus.PENDING },
+		});
 	}
 
 	async incrementView(id: string, step = 1): Promise<void> {
@@ -198,7 +219,7 @@ export class PostRepository
 
 	private applySort(
 		qb: SelectQueryBuilder<Post>,
-		sort?: 'newest' | 'oldest' | 'popular' | 'trending',
+		sort?: QueryPostDto['sort'],
 	): void {
 		switch (sort) {
 			case 'oldest':
@@ -226,4 +247,3 @@ export class PostRepository
 		}
 	}
 }
-

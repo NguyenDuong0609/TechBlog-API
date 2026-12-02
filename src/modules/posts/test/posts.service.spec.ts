@@ -16,7 +16,9 @@ import { NotificationsService } from '../../notifications/services/notifications
 import { QueueService } from '../../queue/queue.service';
 import { NotificationType, PostLevel, PostStatus } from '@common/enums';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { PostModerationAction, PostModerationLog } from '../entities/post-moderation-log.entity';
+import { PostRevision } from '../entities/post-revision.entity';
 
 describe('PostsService', () => {
 	let service: PostsService;
@@ -584,5 +586,184 @@ describe('PostsService', () => {
 		const xml = await service.generateSitemapXml('https://myblog.com');
 		expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
 		expect(xml).toContain('<loc>https://myblog.com/posts/sample-post</loc>');
+	});
+
+	it('should withdraw PENDING post to DRAFT when author edits it and keep PENDING when admin edits it', async () => {
+		const modLogs: any[] = [];
+		const revisions: any[] = [];
+
+		const makeManager = (postObj: any) =>
+			({
+				getRepository: jest.fn((entity) => {
+					if (entity === PostModerationLog) {
+						return {
+							create: jest.fn((v) => v),
+							save: jest.fn(async (v) => {
+								modLogs.push(v);
+								return v;
+							}),
+						};
+					}
+					if (entity === PostRevision) {
+						return {
+							findOne: jest.fn().mockResolvedValue({ version: 1 }),
+							create: jest.fn((v) => v),
+							save: jest.fn(async (v) => {
+								revisions.push(v);
+								return v;
+							}),
+							count: jest.fn().mockResolvedValue(2),
+						};
+					}
+					return {
+						findOne: jest.fn().mockResolvedValue(postObj),
+						save: jest.fn(async (v) => v),
+					};
+				}),
+			}) as any;
+
+		// Author edits PENDING post -> withdrawn to DRAFT
+		const pendingPost1: any = {
+			id: 'post-1',
+			title: 'Pending Title',
+			slug: 'pending-title',
+			excerpt: 'Old',
+			content: { type: 'doc', content: [] },
+			authorId: 'author-1',
+			status: PostStatus.PENDING,
+			submittedAt: new Date(),
+			tags: [],
+		};
+		const resAuthor = await service.updateInTransaction(
+			'post-1',
+			{ title: 'Edited Pending Title' },
+			{ id: 'author-1', role: { name: USER_ROLE.AUTHOR } },
+			makeManager(pendingPost1),
+		);
+		expect(resAuthor.status).toBe(PostStatus.DRAFT);
+		expect(resAuthor.submittedAt).toBeNull();
+		expect(resAuthor.withdrawnFromReview).toBe(true);
+		expect(modLogs).toContainEqual(
+			expect.objectContaining({ action: PostModerationAction.WITHDRAWN }),
+		);
+		expect(revisions).toHaveLength(1);
+		expect(revisions[0].version).toBe(2);
+
+		// Admin edits PENDING post -> stays PENDING
+		const pendingPost2: any = {
+			id: 'post-2',
+			title: 'Pending Title 2',
+			slug: 'pending-title-2',
+			excerpt: 'Old',
+			content: { type: 'doc', content: [] },
+			authorId: 'author-1',
+			status: PostStatus.PENDING,
+			tags: [],
+		};
+		const resAdmin = await service.updateInTransaction(
+			'post-2',
+			{ title: 'Admin Fixed Title' },
+			{ id: 'admin-1', role: { name: USER_ROLE.ADMIN } },
+			makeManager(pendingPost2),
+		);
+		expect(resAdmin.status).toBe(PostStatus.PENDING);
+		expect(resAdmin.withdrawnFromReview).toBeUndefined();
+	});
+
+	it('should restore a specific revision while keeping PUBLISHED status', async () => {
+		const savedRevisions: any[] = [];
+		const postObj: any = {
+			id: 'post-1',
+			title: 'Current Title',
+			content: { type: 'doc', content: [] },
+			excerpt: 'Current Excerpt',
+			authorId: 'author-1',
+			status: PostStatus.PUBLISHED,
+			tags: [],
+		};
+		const revObj = {
+			postId: 'post-1',
+			version: 1,
+			title: 'Old Good Title',
+			content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Restored' }] }] },
+			excerpt: 'Old Excerpt',
+			status: PostStatus.PUBLISHED,
+		};
+
+		const mockManager = {
+			getRepository: jest.fn((entity) => {
+				if (entity === PostRevision) {
+					return {
+						findOneBy: jest.fn().mockResolvedValue(revObj),
+						findOne: jest.fn().mockResolvedValue({ version: 2 }),
+						create: jest.fn((v) => v),
+						save: jest.fn(async (v) => {
+							savedRevisions.push(v);
+							return v;
+						}),
+						count: jest.fn().mockResolvedValue(3),
+					};
+				}
+				return {
+					findOne: jest.fn().mockResolvedValue(postObj),
+					save: jest.fn(async (v) => v),
+				};
+			}),
+		} as any;
+
+		const restored = await service.restoreRevisionInTransaction(
+			'post-1',
+			1,
+			{ id: 'author-1', role: { name: USER_ROLE.AUTHOR } },
+			mockManager,
+		);
+
+		expect(restored.title).toBe('Old Good Title');
+		expect(restored.status).toBe(PostStatus.PUBLISHED);
+		expect(savedRevisions).toHaveLength(1);
+		expect(savedRevisions[0].version).toBe(3);
+	});
+
+	it('should generate and verify signed preview tokens without incrementing views or leaking sensitive author fields', async () => {
+		mockPostsRepo.findOneById.mockResolvedValue({
+			id: 'post-1',
+			title: 'Draft Preview',
+			slug: 'draft-preview',
+			content: { type: 'doc', content: [] },
+			status: PostStatus.DRAFT,
+			authorId: 'author-1',
+			author: {
+				id: 'author-1',
+				first_name: 'Jane',
+				last_name: 'Doe',
+				username: 'janedoe',
+				email: 'secret@example.com',
+				password: 'hashed-password',
+			},
+			category: null,
+			tags: [],
+		});
+
+		const { token } = await service.generatePreviewToken('post-1', {
+			id: 'author-1',
+			role: { name: USER_ROLE.AUTHOR },
+		});
+
+		const preview = await service.getPostByPreviewToken(token);
+		expect(preview.title).toBe('Draft Preview');
+		expect(preview.isPreview).toBe(true);
+		expect(preview.author.email).toBeUndefined();
+		expect(preview.author.password).toBeUndefined();
+		expect(mockPostsRepo.incrementView).not.toHaveBeenCalled();
+
+		await expect(service.getPostByPreviewToken('bad.token')).rejects.toThrow(
+			UnauthorizedException,
+		);
+
+		// Soft-deleted post returns 404
+		mockPostsRepo.findOneById.mockResolvedValueOnce(null);
+		await expect(service.getPostByPreviewToken(token)).rejects.toThrow(
+			NotFoundException,
+		);
 	});
 });

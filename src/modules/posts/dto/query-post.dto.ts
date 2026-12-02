@@ -81,13 +81,33 @@ export class QueryPostDto {
 	isEditorsChoice?: boolean;
 
 	@ApiPropertyOptional({
-		enum: ['newest', 'oldest', 'popular', 'trending'],
+		enum: [
+			'newest',
+			'oldest',
+			'popular',
+			'trending',
+			'submittedAt_asc',
+			'submittedAt_desc',
+		],
 		default: 'newest',
 		description: 'Sort criteria',
 	})
 	@IsOptional()
-	@IsIn(['newest', 'oldest', 'popular', 'trending'])
-	sort?: 'newest' | 'oldest' | 'popular' | 'trending' = 'newest';
+	@IsIn([
+		'newest',
+		'oldest',
+		'popular',
+		'trending',
+		'submittedAt_asc',
+		'submittedAt_desc',
+	])
+	sort?:
+		| 'newest'
+		| 'oldest'
+		| 'popular'
+		| 'trending'
+		| 'submittedAt_asc'
+		| 'submittedAt_desc' = 'newest';
 
 	@ApiPropertyOptional({
 		example: 0,
@@ -112,4 +132,3 @@ export class QueryPostDto {
 	@Max(100)
 	limit = 10;
 }
-

@@ -6,11 +6,18 @@ import {
 	Injectable,
 	NotFoundException,
 	Optional,
+	UnauthorizedException,
 } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { EntityManager, In, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BaseServiceAbstract } from 'src/services/base/base.abstract.service';
 import { Post } from '../entities/post.entity';
+import {
+	PostModerationAction,
+	PostModerationLog,
+} from '../entities/post-moderation-log.entity';
+import { PostRevision } from '../entities/post-revision.entity';
 import { PostsRepositoryInterface } from '../interfaces/posts.interface';
 import { CreatePostDto } from '../dto/create-post.dto';
 import { UpdatePostDto } from '../dto/update-post.dto';
@@ -33,12 +40,16 @@ import { FindAllResponse } from 'src/types/common.type';
 import { TagsService } from '../../tags/services/tags.service';
 import { NotificationsService } from '../../notifications/services/notifications.service';
 import { QueueService } from '../../queue/queue.service';
-import { assertTransition } from '../state-machine/post-status.state-machine';
+import {
+	assertTransition,
+	extractRoleName,
+} from '../state-machine/post-status.state-machine';
 
 export const POSTS_CACHE_NAMESPACE = 'posts';
 const POSTS_CACHE_TTL_MS = 30_000;
 const ADMIN_IDS_CACHE_NAMESPACE = 'admin-users';
 const ADMIN_IDS_CACHE_TTL_MS = 60_000;
+const PENDING_COUNT_CACHE_TTL_MS = 15_000;
 
 @Injectable()
 export class PostsService extends BaseServiceAbstract<Post> {
@@ -55,6 +66,12 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		@Optional() private readonly cache?: AppCacheService,
 		@Optional() private readonly notificationsService?: NotificationsService,
 		@Optional() private readonly queueService?: QueueService,
+		@Optional()
+		@InjectRepository(PostModerationLog)
+		private readonly moderationLogRepository?: Repository<PostModerationLog>,
+		@Optional()
+		@InjectRepository(PostRevision)
+		private readonly revisionRepository?: Repository<PostRevision>,
 	) {
 		super(postsRepository);
 	}
@@ -232,7 +249,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		dto: UpdatePostDto,
 		currentUser: { id: string; role?: any },
 		manager: EntityManager,
-	): Promise<Post> {
+	): Promise<Post & { withdrawnFromReview?: boolean }> {
 		const postRepo = manager.getRepository(Post);
 		const post = await postRepo.findOne({
 			where: { id },
@@ -243,6 +260,19 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		}
 
 		this.assertOwnershipOrAdmin(post, currentUser);
+
+		const prevTitle = post.title;
+		const prevExcerpt = post.excerpt;
+		const prevContentJson = JSON.stringify(post.content);
+
+		let withdrawnFromReview = false;
+		const roleName = extractRoleName(currentUser.role);
+		if (post.status === PostStatus.PENDING && roleName !== USER_ROLE.ADMIN) {
+			assertTransition(PostStatus.PENDING, PostStatus.DRAFT, currentUser.role);
+			post.status = PostStatus.DRAFT;
+			post.submittedAt = null as any;
+			withdrawnFromReview = true;
+		}
 
 		let slug = post.slug;
 		if (dto.slug && dto.slug !== post.slug) {
@@ -299,7 +329,29 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		});
 
 		const saved = await postRepo.save(post);
+
+		if (withdrawnFromReview) {
+			await this.recordModerationLog(
+				saved.id,
+				PostModerationAction.WITHDRAWN,
+				currentUser.id,
+				'Author edited pending post',
+				manager,
+			);
+		}
+
+		const contentChanged =
+			saved.title !== prevTitle ||
+			saved.excerpt !== prevExcerpt ||
+			JSON.stringify(saved.content) !== prevContentJson;
+		if (contentChanged) {
+			await this.createRevision(saved, currentUser.id, manager);
+		}
+
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+		if (withdrawnFromReview) {
+			return Object.assign(saved, { withdrawnFromReview: true });
+		}
 		return saved;
 	}
 
@@ -367,6 +419,14 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			);
 		}
 
+		await this.recordModerationLog(
+			post.id,
+			PostModerationAction.RESTORED,
+			currentUser.id,
+			undefined,
+			manager,
+		);
+
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 		return post;
 	}
@@ -398,42 +458,69 @@ export class PostsService extends BaseServiceAbstract<Post> {
 	async submit(
 		id: string,
 		currentUser: { id: string; role?: any },
+		manager?: EntityManager,
 	): Promise<Post> {
-		const post = await this.postsRepository.findOneById(id);
+		const postRepo = manager ? manager.getRepository(Post) : null;
+		const post = postRepo
+			? await postRepo.findOneBy({ id })
+			: await this.postsRepository.findOneById(id);
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
 		this.assertOwnershipOrAdmin(post, currentUser);
 		assertTransition(post.status, PostStatus.PENDING, currentUser.role);
 
-		const updated = await this.postsRepository.update(id, {
-			status: PostStatus.PENDING,
-		});
+		const submittedAt = new Date();
+		let updated: Post;
+		if (postRepo) {
+			post.status = PostStatus.PENDING;
+			post.submittedAt = submittedAt;
+			updated = await postRepo.save(post);
+		} else {
+			updated = await this.postsRepository.update(id, {
+				status: PostStatus.PENDING,
+				submittedAt,
+			});
+		}
+
+		await this.recordModerationLog(
+			updated.id,
+			PostModerationAction.SUBMITTED,
+			currentUser.id,
+			undefined,
+			manager,
+		);
+		await this.createRevision(updated, currentUser.id, manager);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
-		if (this.notificationsService) {
-			try {
-				const adminIds = await this.getAdminUserIds();
-				if (adminIds.length) {
-					await this.notificationsService.createMany(
-						adminIds.map((adminId) => ({
-							type: NotificationType.POST_PENDING,
-							title: 'Bài viết mới chờ duyệt',
-							message: `Bài viết "${updated.title}" vừa được gửi chờ quản trị viên duyệt.`,
-							userId: adminId,
-							actorId: currentUser.id,
-							data: {
-								postId: updated.id,
-								slug: updated.slug,
-								authorId: updated.authorId,
-							},
-						})),
-					);
-				}
-			} catch {
-				// Notification failure must not fail the main request
-			}
+		if (this.notificationsService && !manager) {
+			await this.notifyAdminsPending(updated, currentUser.id);
 		}
 
 		return updated;
+	}
+
+	async notifyAdminsPending(post: Post, actorId: string): Promise<void> {
+		if (!this.notificationsService) return;
+		try {
+			const adminIds = await this.getAdminUserIds();
+			if (adminIds.length) {
+				await this.notificationsService.createMany(
+					adminIds.map((adminId) => ({
+						type: NotificationType.POST_PENDING,
+						title: 'Bài viết mới chờ duyệt',
+						message: `Bài viết "${post.title}" vừa được gửi chờ quản trị viên duyệt.`,
+						userId: adminId,
+						actorId,
+						data: {
+							postId: post.id,
+							slug: post.slug,
+							authorId: post.authorId,
+						},
+					})),
+				);
+			}
+		} catch {
+			// Notification failure must not fail the main request
+		}
 	}
 
 	async publishInTransaction(
@@ -451,8 +538,11 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		assertTransition(post.status, PostStatus.PUBLISHED, currentUser.role);
 
 		const isFirstPublish = !post.publishedAt;
+		const now = new Date();
 		post.status = PostStatus.PUBLISHED;
-		post.publishedAt = post.publishedAt ?? new Date();
+		post.publishedAt = post.publishedAt ?? now;
+		post.approvedById = currentUser.id;
+		post.approvedAt = now;
 		const saved = await postRepo.save(post);
 
 		const tagIds = post.tags?.map((t) => t.id) || [];
@@ -462,6 +552,14 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			tagIds,
 			manager,
 		);
+		await this.recordModerationLog(
+			saved.id,
+			PostModerationAction.PUBLISHED,
+			currentUser.id,
+			undefined,
+			manager,
+		);
+		await this.createRevision(saved, currentUser.id, manager);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
 		return { post: saved, isFirstPublish };
@@ -470,55 +568,89 @@ export class PostsService extends BaseServiceAbstract<Post> {
 	async archive(
 		id: string,
 		currentUser: { id: string; role?: any },
+		manager?: EntityManager,
 	): Promise<Post> {
-		const post = await this.postsRepository.findOneById(id, {
-			relations: ['tags'],
-		});
+		const postRepo = manager ? manager.getRepository(Post) : null;
+		const post = postRepo
+			? await postRepo.findOne({ where: { id }, relations: ['tags'] })
+			: await this.postsRepository.findOneById(id, {
+					relations: ['tags'],
+				});
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
 		this.assertOwnershipOrAdmin(post, currentUser);
 		assertTransition(post.status, PostStatus.ARCHIVED, currentUser.role);
 
 		const wasPublished = post.status === PostStatus.PUBLISHED;
 		const tagIds = post.tags?.map((t) => t.id) || [];
-		const updated = await this.postsRepository.update(id, {
-			status: PostStatus.ARCHIVED,
-		});
-
-		if (wasPublished) {
-			await this.adjustCountsOnUnpublish(
-				post.authorId,
-				post.categoryId,
-				tagIds,
-			);
+		let updated: Post;
+		if (postRepo) {
+			post.status = PostStatus.ARCHIVED;
+			updated = await postRepo.save(post);
+			if (wasPublished) {
+				await this.adjustCountsOnUnpublishInTransaction(
+					post.authorId,
+					post.categoryId,
+					tagIds,
+					manager!,
+				);
+			}
+		} else {
+			updated = await this.postsRepository.update(id, {
+				status: PostStatus.ARCHIVED,
+			});
+			if (wasPublished) {
+				await this.adjustCountsOnUnpublish(
+					post.authorId,
+					post.categoryId,
+					tagIds,
+				);
+			}
 		}
 
+		await this.recordModerationLog(
+			updated.id,
+			PostModerationAction.ARCHIVED,
+			currentUser.id,
+			undefined,
+			manager,
+		);
+		await this.createRevision(updated, currentUser.id, manager);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
-		if (currentUser.id !== post.authorId && this.notificationsService) {
-			try {
-				await this.notificationsService.create({
-					type: NotificationType.SYSTEM,
-					title: 'Bài viết của bạn đã bị lưu trữ',
-					message: `Bài viết "${updated.title}" đã được quản trị viên chuyển sang trạng thái lưu trữ.`,
-					userId: post.authorId,
-					actorId: currentUser.id,
-					data: {
-						postId: updated.id,
-						slug: updated.slug,
-						action: 'POST_ARCHIVED',
-					},
-				});
-			} catch {
-				// Notification failure must not fail the main request
-			}
+		if (
+			currentUser.id !== post.authorId &&
+			this.notificationsService &&
+			!manager
+		) {
+			await this.notifyAuthorArchived(updated, currentUser.id);
 		}
 
 		return updated;
 	}
 
+	async notifyAuthorArchived(post: Post, actorId: string): Promise<void> {
+		if (!this.notificationsService || actorId === post.authorId) return;
+		try {
+			await this.notificationsService.create({
+				type: NotificationType.SYSTEM,
+				title: 'Bài viết của bạn đã bị lưu trữ',
+				message: `Bài viết "${post.title}" đã được quản trị viên chuyển sang trạng thái lưu trữ.`,
+				userId: post.authorId,
+				actorId,
+				data: {
+					postId: post.id,
+					slug: post.slug,
+					action: 'POST_ARCHIVED',
+				},
+			});
+		} catch {
+			// Notification failure must not fail the main request
+		}
+	}
+
 	async approveInTransaction(
 		id: string,
-		_adminId: string,
+		adminId: string,
 		manager: EntityManager,
 	): Promise<{ post: Post; isFirstPublish: boolean }> {
 		const postRepo = manager.getRepository(Post);
@@ -530,8 +662,11 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		assertTransition(post.status, PostStatus.PUBLISHED, USER_ROLE.ADMIN);
 
 		const isFirstPublish = !post.publishedAt;
+		const now = new Date();
 		post.status = PostStatus.PUBLISHED;
-		post.publishedAt = post.publishedAt ?? new Date();
+		post.publishedAt = post.publishedAt ?? now;
+		post.approvedById = adminId;
+		post.approvedAt = now;
 		post.rejectReason = null;
 		const saved = await postRepo.save(post);
 
@@ -542,6 +677,14 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			tagIds,
 			manager,
 		);
+		await this.recordModerationLog(
+			saved.id,
+			PostModerationAction.APPROVED,
+			adminId,
+			undefined,
+			manager,
+		);
+		await this.createRevision(saved, adminId, manager);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
 		return { post: saved, isFirstPublish };
@@ -549,7 +692,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 
 	async rejectInTransaction(
 		id: string,
-		_adminId: string,
+		adminId: string,
 		reason: string,
 		manager: EntityManager,
 	): Promise<Post> {
@@ -573,6 +716,14 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		post.rejectReason = trimmedReason;
 		const saved = await postRepo.save(post);
 
+		await this.recordModerationLog(
+			saved.id,
+			PostModerationAction.REJECTED,
+			adminId,
+			trimmedReason,
+			manager,
+		);
+		await this.createRevision(saved, adminId, manager);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
 		return saved;
@@ -744,6 +895,308 @@ export class PostsService extends BaseServiceAbstract<Post> {
 
 	async findAllAdmin(query: QueryPostDto): Promise<FindAllResponse<Post>> {
 		return this.postsRepository.findAllAdmin(query);
+	}
+
+	async getPendingCount(): Promise<{ count: number }> {
+		if (!this.cache) {
+			const count = await this.postsRepository.countPending();
+			return { count };
+		}
+
+		const count = await this.cache.getOrSet(
+			POSTS_CACHE_NAMESPACE,
+			'admin-pending-count',
+			PENDING_COUNT_CACHE_TTL_MS,
+			() => this.postsRepository.countPending(),
+		);
+		return { count };
+	}
+
+	async getModerationLogs(
+		postId: string,
+		currentUser: { id: string; role?: any },
+	): Promise<PostModerationLog[]> {
+		const post = await this.postsRepository.findOneById(postId);
+		if (!post) throw new NotFoundException(`Post #${postId} not found`);
+		this.assertOwnershipOrAdmin(post, currentUser);
+
+		if (!this.moderationLogRepository) return [];
+		return this.moderationLogRepository.find({
+			where: { postId },
+			relations: ['actor'],
+			order: { created_at: 'DESC' },
+		});
+	}
+
+	async getRevisions(
+		postId: string,
+		currentUser: { id: string; role?: any },
+	): Promise<PostRevision[]> {
+		const post = await this.postsRepository.findOneById(postId);
+		if (!post) throw new NotFoundException(`Post #${postId} not found`);
+		this.assertOwnershipOrAdmin(post, currentUser);
+
+		if (!this.revisionRepository) return [];
+		return this.revisionRepository.find({
+			where: { postId },
+			order: { version: 'DESC' },
+		});
+	}
+
+	async restoreRevisionInTransaction(
+		postId: string,
+		version: number,
+		currentUser: { id: string; role?: any },
+		manager: EntityManager,
+	): Promise<Post & { withdrawnFromReview?: boolean }> {
+		const postRepo = manager.getRepository(Post);
+		const post = await postRepo.findOne({
+			where: { id: postId },
+			relations: ['tags', 'category'],
+		});
+		if (!post) throw new NotFoundException(`Post #${postId} not found`);
+		this.assertOwnershipOrAdmin(post, currentUser);
+
+		const revision = await manager
+			.getRepository(PostRevision)
+			.findOneBy({ postId, version });
+		if (!revision) {
+			throw new NotFoundException(
+				`Revision v${version} for post #${postId} not found`,
+			);
+		}
+
+		let withdrawnFromReview = false;
+		const roleName = extractRoleName(currentUser.role);
+		if (post.status === PostStatus.PENDING && roleName !== USER_ROLE.ADMIN) {
+			assertTransition(PostStatus.PENDING, PostStatus.DRAFT, currentUser.role);
+			post.status = PostStatus.DRAFT;
+			post.submittedAt = null as any;
+			withdrawnFromReview = true;
+		}
+
+		post.title = revision.title;
+		post.content = revision.content;
+		post.excerpt = revision.excerpt;
+		post.readingTime = calculateReadingTime(revision.content);
+
+		const saved = await postRepo.save(post);
+
+		if (withdrawnFromReview) {
+			await this.recordModerationLog(
+				saved.id,
+				PostModerationAction.WITHDRAWN,
+				currentUser.id,
+				`Author restored revision v${version} on pending post`,
+				manager,
+			);
+		}
+		await this.createRevision(saved, currentUser.id, manager);
+		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+
+		if (withdrawnFromReview) {
+			return Object.assign(saved, { withdrawnFromReview: true });
+		}
+		return saved;
+	}
+
+	async getPostPreview(
+		id: string,
+		currentUser: { id: string; role?: any },
+	): Promise<Record<string, any>> {
+		const post = await this.postsRepository.findOneById(id, {
+			relations: ['author', 'category', 'tags'],
+		});
+		if (!post) throw new NotFoundException(`Post #${id} not found`);
+		this.assertOwnershipOrAdmin(post, currentUser);
+		return this.toSafePreviewResponse(post);
+	}
+
+	async generatePreviewToken(
+		id: string,
+		currentUser: { id: string; role?: any },
+	): Promise<{ token: string; expiresAt: Date }> {
+		const post = await this.postsRepository.findOneById(id);
+		if (!post) throw new NotFoundException(`Post #${id} not found`);
+		this.assertOwnershipOrAdmin(post, currentUser);
+
+		const ttlMs = this.parseTtlMs(process.env.POST_PREVIEW_TOKEN_TTL || '24h');
+		const exp = Date.now() + ttlMs;
+		const payloadB64 = Buffer.from(
+			JSON.stringify({ postId: post.id, exp }),
+		).toString('base64url');
+		const sig = this.signPreviewPayload(payloadB64);
+
+		return {
+			token: `${payloadB64}.${sig}`,
+			expiresAt: new Date(exp),
+		};
+	}
+
+	async getPostByPreviewToken(token: string): Promise<Record<string, any>> {
+		const parts = token?.split('.');
+		if (!parts || parts.length !== 2) {
+			throw new UnauthorizedException('Invalid preview token');
+		}
+		const [payloadB64, providedSig] = parts;
+		const expectedSig = this.signPreviewPayload(payloadB64);
+
+		const providedBuf = Buffer.from(providedSig);
+		const expectedBuf = Buffer.from(expectedSig);
+		if (
+			providedBuf.length !== expectedBuf.length ||
+			!crypto.timingSafeEqual(providedBuf, expectedBuf)
+		) {
+			throw new UnauthorizedException('Invalid preview token');
+		}
+
+		let payload: { postId?: string; exp?: number };
+		try {
+			payload = JSON.parse(
+				Buffer.from(payloadB64, 'base64url').toString('utf8'),
+			);
+		} catch {
+			throw new UnauthorizedException('Invalid preview token');
+		}
+
+		if (!payload.postId || !payload.exp || Date.now() > payload.exp) {
+			throw new UnauthorizedException('Preview token has expired');
+		}
+
+		const post = await this.postsRepository.findOneById(payload.postId, {
+			relations: ['author', 'category', 'tags'],
+		});
+		if (!post) {
+			throw new NotFoundException('Post not found');
+		}
+		return this.toSafePreviewResponse(post);
+	}
+
+	private toSafePreviewResponse(post: Post): Record<string, any> {
+		const safeAuthor = post.author
+			? {
+					id: post.author.id,
+					first_name: post.author.first_name,
+					last_name: post.author.last_name,
+					username: post.author.username,
+					fullName: post.author.fullName,
+					avatar: post.author.avatar,
+					bio: post.author.bio,
+				}
+			: undefined;
+
+		return {
+			id: post.id,
+			title: post.title,
+			slug: post.slug,
+			content: post.content,
+			excerpt: post.excerpt,
+			coverImage: post.coverImage,
+			status: post.status,
+			level: post.level,
+			readingTime: post.readingTime,
+			publishedAt: post.publishedAt,
+			created_at: post.created_at,
+			updated_at: post.updated_at,
+			category: post.category,
+			tags: post.tags,
+			author: safeAuthor,
+			isPreview: true,
+		};
+	}
+
+	private signPreviewPayload(payloadB64: string): string {
+		const secret =
+			process.env.POST_PREVIEW_SECRET ||
+			process.env.JWT_ACCESS_TOKEN_SECRET ||
+			'dev-preview-secret';
+		return crypto
+			.createHmac('sha256', secret)
+			.update(payloadB64)
+			.digest('base64url');
+	}
+
+	private parseTtlMs(ttl: string): number {
+		const match = /^(\d+)([smhd])$/i.exec(ttl.trim());
+		if (!match) return 24 * 60 * 60 * 1000;
+		const val = Number(match[1]);
+		switch (match[2].toLowerCase()) {
+			case 's':
+				return val * 1000;
+			case 'm':
+				return val * 60 * 1000;
+			case 'h':
+				return val * 60 * 60 * 1000;
+			case 'd':
+				return val * 24 * 60 * 60 * 1000;
+			default:
+				return 24 * 60 * 60 * 1000;
+		}
+	}
+
+	private async recordModerationLog(
+		postId: string,
+		action: PostModerationAction,
+		actorId?: string,
+		reason?: string,
+		manager?: EntityManager,
+	): Promise<void> {
+		const repo = manager
+			? manager.getRepository(PostModerationLog)
+			: this.moderationLogRepository;
+		if (!repo || typeof repo.create !== 'function') return;
+
+		await repo.save(
+			repo.create({
+				postId,
+				action,
+				actorId,
+				reason,
+			}),
+		);
+	}
+
+	private async createRevision(
+		post: Post,
+		actorId?: string,
+		manager?: EntityManager,
+	): Promise<void> {
+		const repo = manager
+			? manager.getRepository(PostRevision)
+			: this.revisionRepository;
+		if (!repo || typeof repo.create !== 'function') return;
+
+		const latest = await repo.findOne({
+			where: { postId: post.id },
+			order: { version: 'DESC' },
+		});
+		const nextVersion = (latest?.version ?? 0) + 1;
+
+		await repo.save(
+			repo.create({
+				postId: post.id,
+				version: nextVersion,
+				title: post.title,
+				content: post.content,
+				excerpt: post.excerpt,
+				status: post.status,
+				createdBy: actorId,
+			}),
+		);
+
+		const maxRevisions = Number(process.env.POST_MAX_REVISIONS) || 50;
+		const total = await repo.count({ where: { postId: post.id } });
+		if (total > maxRevisions) {
+			const toRemove = await repo.find({
+				where: { postId: post.id },
+				order: { version: 'ASC' },
+				take: total - maxRevisions,
+				select: ['id'],
+			});
+			if (toRemove.length) {
+				await repo.delete(toRemove.map((r) => r.id));
+			}
+		}
 	}
 
 	private pickAllowedUpdateFields(dto: UpdatePostDto): Partial<Post> {
