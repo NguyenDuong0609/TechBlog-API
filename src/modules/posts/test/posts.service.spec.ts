@@ -151,6 +151,49 @@ describe('PostsService', () => {
 		expect(result).toHaveProperty('id', 'post-1');
 	});
 
+	it('should sanitize XSS payloads in post content and excerpt on create', async () => {
+		await service.create(
+			{
+				title: '<b>Safe</b> Title',
+				excerpt: '<script>alert(1)</script>Clean excerpt',
+				content: {
+					type: 'doc',
+					content: [
+						{ type: 'script', content: [{ type: 'text', text: 'evil' }] },
+						{
+							type: 'paragraph',
+							content: [
+								{
+									type: 'text',
+									text: 'Click',
+									marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
+								},
+							],
+						},
+					],
+				},
+				level: PostLevel.BASIC,
+			},
+			'author-1',
+		);
+
+		expect(mockPostsRepo.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				title: 'Safe Title',
+				excerpt: 'alert(1)Clean excerpt',
+				content: {
+					type: 'doc',
+					content: [
+						{
+							type: 'paragraph',
+							content: [{ type: 'text', text: 'Click' }],
+						},
+					],
+				},
+			}),
+		);
+	});
+
 	it('should prevent non-owners and non-admins from updating post', async () => {
 		mockPostsRepo.findOneById.mockResolvedValue({
 			id: 'post-1',

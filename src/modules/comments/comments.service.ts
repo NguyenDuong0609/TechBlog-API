@@ -19,6 +19,7 @@ import { instanceToPlain } from 'class-transformer';
 import { SocketService } from '../socket/services/socket.service';
 import { NotificationsService } from '../notifications/services/notifications.service';
 import { NotificationType, PostStatus } from '@common/enums';
+import { sanitizePlainText } from '@common/utils';
 
 const COMMENTS_CACHE_NAMESPACE = 'comments';
 const COMMENTS_CACHE_TTL_MS = 30_000;
@@ -73,7 +74,7 @@ export class CommentsService {
 				await postRepo.increment({ id: post.id }, 'commentCount', 1);
 
 				const comment = commentRepo.create({
-					content: createDto.content,
+					content: sanitizePlainText(createDto.content),
 					postId: createDto.postId,
 					author: { id: authorId } as User,
 					depth: 0,
@@ -340,7 +341,7 @@ export class CommentsService {
 			throw new ForbiddenException('You can only update your own comments');
 		}
 
-		comment.content = content;
+		comment.content = sanitizePlainText(content);
 		const saved = await this.commentRepository.save(comment);
 		await this.cache?.invalidate(COMMENTS_CACHE_NAMESPACE);
 		return saved;

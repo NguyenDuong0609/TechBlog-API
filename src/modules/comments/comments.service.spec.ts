@@ -83,6 +83,14 @@ describe('CommentsService', () => {
 		});
 	});
 
+	it('sanitizes HTML/XSS payloads in comment content', async () => {
+		const result = await service.createComment(
+			{ content: '<img src=x onerror=alert(1)>Nice post!', postId: 'post-id' },
+			'user-id',
+		);
+		expect(result.content).toBe('Nice post!');
+	});
+
 	it('does not allow replies to cross post boundaries', async () => {
 		commentRepository.findOne.mockResolvedValue({
 			id: 'parent-id',

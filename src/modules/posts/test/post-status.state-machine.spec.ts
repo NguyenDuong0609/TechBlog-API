@@ -47,3 +47,4 @@ describe('PostStatusStateMachine', () => {
 		expect(() => assertTransition(from, to, role)).toThrow(BadRequestException);
 	});
 });
+

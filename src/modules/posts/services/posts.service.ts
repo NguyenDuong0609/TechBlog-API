@@ -22,7 +22,12 @@ import { User } from '../../users/entities/user.entity';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
 import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
 import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.builder';
-import { calculateReadingTime, generateUniqueSlug } from '@common/utils';
+import {
+	calculateReadingTime,
+	generateUniqueSlug,
+	sanitizePlainText,
+	sanitizeTipTapDoc,
+} from '@common/utils';
 import { PostLevel, PostStatus, NotificationType } from '@common/enums';
 import { FindAllResponse } from 'src/types/common.type';
 import { TagsService } from '../../tags/services/tags.service';
@@ -67,7 +72,8 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			? await this.ensureUniqueSlug(dto.slug)
 			: await this.generateSlug(dto.title);
 
-		const readingTime = calculateReadingTime(dto.content);
+		const cleanContent = sanitizeTipTapDoc(dto.content);
+		const readingTime = calculateReadingTime(cleanContent);
 		const tags = await this.resolveTags(dto.tagIds, dto.tagNames);
 
 		if (dto.categoryId) {
@@ -76,6 +82,14 @@ export class PostsService extends BaseServiceAbstract<Post> {
 
 		const post = await this.postsRepository.create({
 			...dto,
+			title: sanitizePlainText(dto.title),
+			excerpt: dto.excerpt !== undefined ? sanitizePlainText(dto.excerpt) : undefined,
+			metaTitle: dto.metaTitle !== undefined ? sanitizePlainText(dto.metaTitle) : undefined,
+			metaDescription:
+				dto.metaDescription !== undefined
+					? sanitizePlainText(dto.metaDescription)
+					: undefined,
+			content: cleanContent,
 			slug,
 			readingTime,
 			authorId: effectiveAuthorId,
@@ -98,7 +112,8 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			? await this.ensureUniqueSlug(dto.slug)
 			: await this.generateSlug(dto.title);
 
-		const readingTime = calculateReadingTime(dto.content);
+		const cleanContent = sanitizeTipTapDoc(dto.content);
+		const readingTime = calculateReadingTime(cleanContent);
 		const tags = await this.resolveTagsInTransaction(
 			dto.tagIds,
 			dto.tagNames,
@@ -116,6 +131,14 @@ export class PostsService extends BaseServiceAbstract<Post> {
 
 		const post = postRepo.create({
 			...dto,
+			title: sanitizePlainText(dto.title),
+			excerpt: dto.excerpt !== undefined ? sanitizePlainText(dto.excerpt) : undefined,
+			metaTitle: dto.metaTitle !== undefined ? sanitizePlainText(dto.metaTitle) : undefined,
+			metaDescription:
+				dto.metaDescription !== undefined
+					? sanitizePlainText(dto.metaDescription)
+					: undefined,
+			content: cleanContent,
 			slug,
 			readingTime,
 			authorId,
@@ -167,6 +190,22 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		}
 
 		const safeUpdates = this.pickAllowedUpdateFields(dto);
+		if (safeUpdates.content) {
+			safeUpdates.content = sanitizeTipTapDoc(safeUpdates.content);
+			readingTime = calculateReadingTime(safeUpdates.content);
+		}
+		if (safeUpdates.title !== undefined) {
+			safeUpdates.title = sanitizePlainText(safeUpdates.title);
+		}
+		if (safeUpdates.excerpt !== undefined) {
+			safeUpdates.excerpt = sanitizePlainText(safeUpdates.excerpt);
+		}
+		if (safeUpdates.metaTitle !== undefined) {
+			safeUpdates.metaTitle = sanitizePlainText(safeUpdates.metaTitle);
+		}
+		if (safeUpdates.metaDescription !== undefined) {
+			safeUpdates.metaDescription = sanitizePlainText(safeUpdates.metaDescription);
+		}
 		const updated = await this.postsRepository.update(id, {
 			...safeUpdates,
 			slug,
@@ -225,6 +264,22 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		}
 
 		const safeUpdates = this.pickAllowedUpdateFields(dto);
+		if (safeUpdates.content) {
+			safeUpdates.content = sanitizeTipTapDoc(safeUpdates.content);
+			readingTime = calculateReadingTime(safeUpdates.content);
+		}
+		if (safeUpdates.title !== undefined) {
+			safeUpdates.title = sanitizePlainText(safeUpdates.title);
+		}
+		if (safeUpdates.excerpt !== undefined) {
+			safeUpdates.excerpt = sanitizePlainText(safeUpdates.excerpt);
+		}
+		if (safeUpdates.metaTitle !== undefined) {
+			safeUpdates.metaTitle = sanitizePlainText(safeUpdates.metaTitle);
+		}
+		if (safeUpdates.metaDescription !== undefined) {
+			safeUpdates.metaDescription = sanitizePlainText(safeUpdates.metaDescription);
+		}
 		Object.assign(post, {
 			...safeUpdates,
 			slug,
