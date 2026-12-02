@@ -1,4 +1,4 @@
-import { AppDataSource } from '../data-source';
+import AppDataSource from '../data-source';
 import { Post } from '../../modules/posts/entities/post.entity';
 import { Comment } from '../../modules/comments/entities/comment.entity';
 import { sanitizePlainText, sanitizeTipTapDoc } from '../../common/utils/sanitize.util';
@@ -101,3 +101,4 @@ main().catch((err) => {
 	console.error(err);
 	process.exit(1);
 });
+
