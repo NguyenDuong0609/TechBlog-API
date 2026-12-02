@@ -236,46 +236,30 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		return saved;
 	}
 
-	async softDelete(
-		id: string,
-		currentUser: { id: string; role?: any },
-	): Promise<boolean> {
-		const post = await this.postsRepository.findOneById(id);
-		if (!post) {
-			throw new NotFoundException(`Post #${id} not found`);
-		}
-		this.assertOwnershipOrAdmin(post, currentUser);
-
-		const wasPublished = post.status === PostStatus.PUBLISHED;
-		const result = await this.postsRepository.softDelete(id);
-
-		if (wasPublished) {
-			await this.adjustCountsOnUnpublish(post.authorId, post.categoryId);
-		}
-
-		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
-		return result;
-	}
-
 	async softDeleteInTransaction(
 		id: string,
 		currentUser: { id: string; role?: any },
 		manager: EntityManager,
 	): Promise<void> {
 		const postRepo = manager.getRepository(Post);
-		const post = await postRepo.findOneBy({ id });
+		const post = await postRepo.findOne({
+			where: { id },
+			relations: ['tags'],
+		});
 		if (!post) {
 			throw new NotFoundException(`Post #${id} not found`);
 		}
 		this.assertOwnershipOrAdmin(post, currentUser);
 
 		const wasPublished = post.status === PostStatus.PUBLISHED;
+		const tagIds = post.tags?.map((t) => t.id) || [];
 		await postRepo.softRemove(post);
 
 		if (wasPublished) {
 			await this.adjustCountsOnUnpublishInTransaction(
 				post.authorId,
 				post.categoryId,
+				tagIds,
 				manager,
 			);
 		}
@@ -291,6 +275,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		const postRepo = manager.getRepository(Post);
 		const post = await postRepo.findOne({
 			where: { id },
+			relations: ['tags'],
 			withDeleted: true,
 		});
 		if (!post) {
@@ -298,13 +283,19 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		}
 		this.assertOwnershipOrAdmin(post, currentUser);
 
+		if (!post.deleted_at) {
+			return post;
+		}
+
 		await postRepo.restore(id);
 		post.deleted_at = null as any;
 
 		if (post.status === PostStatus.PUBLISHED) {
+			const tagIds = post.tags?.map((t) => t.id) || [];
 			await this.adjustCountsOnPublishInTransaction(
 				post.authorId,
 				post.categoryId,
+				tagIds,
 				manager,
 			);
 		}
@@ -384,7 +375,10 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		manager: EntityManager,
 	): Promise<{ post: Post; isFirstPublish: boolean }> {
 		const postRepo = manager.getRepository(Post);
-		const post = await postRepo.findOneBy({ id });
+		const post = await postRepo.findOne({
+			where: { id },
+			relations: ['tags'],
+		});
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
 		this.assertOwnershipOrAdmin(post, currentUser);
 		assertTransition(post.status, PostStatus.PUBLISHED, currentUser.role);
@@ -394,9 +388,11 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		post.publishedAt = post.publishedAt ?? new Date();
 		const saved = await postRepo.save(post);
 
+		const tagIds = post.tags?.map((t) => t.id) || [];
 		await this.adjustCountsOnPublishInTransaction(
 			post.authorId,
 			post.categoryId,
+			tagIds,
 			manager,
 		);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
@@ -408,18 +404,21 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		id: string,
 		currentUser: { id: string; role?: any },
 	): Promise<Post> {
-		const post = await this.postsRepository.findOneById(id);
+		const post = await this.postsRepository.findOneById(id, {
+			relations: ['tags'],
+		});
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
 		this.assertOwnershipOrAdmin(post, currentUser);
 		assertTransition(post.status, PostStatus.ARCHIVED, currentUser.role);
 
 		const wasPublished = post.status === PostStatus.PUBLISHED;
+		const tagIds = post.tags?.map((t) => t.id) || [];
 		const updated = await this.postsRepository.update(id, {
 			status: PostStatus.ARCHIVED,
 		});
 
 		if (wasPublished) {
-			await this.adjustCountsOnUnpublish(post.authorId, post.categoryId);
+			await this.adjustCountsOnUnpublish(post.authorId, post.categoryId, tagIds);
 		}
 
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
@@ -452,7 +451,10 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		manager: EntityManager,
 	): Promise<{ post: Post; isFirstPublish: boolean }> {
 		const postRepo = manager.getRepository(Post);
-		const post = await postRepo.findOneBy({ id });
+		const post = await postRepo.findOne({
+			where: { id },
+			relations: ['tags'],
+		});
 		if (!post) throw new NotFoundException(`Post #${id} not found`);
 		assertTransition(post.status, PostStatus.PUBLISHED, USER_ROLE.ADMIN);
 
@@ -462,9 +464,11 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		post.rejectReason = null;
 		const saved = await postRepo.save(post);
 
+		const tagIds = post.tags?.map((t) => t.id) || [];
 		await this.adjustCountsOnPublishInTransaction(
 			post.authorId,
 			post.categoryId,
+			tagIds,
 			manager,
 		);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
@@ -774,23 +778,10 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		return slug;
 	}
 
-	private async adjustCountsOnPublish(
-		authorId: string,
-		categoryId?: string,
-	): Promise<void> {
-		await this.userRepository.increment({ id: authorId }, 'postCount', 1);
-		if (categoryId) {
-			await this.categoryRepository.increment(
-				{ id: categoryId },
-				'postCount',
-				1,
-			);
-		}
-	}
-
 	private async adjustCountsOnUnpublish(
 		authorId: string,
 		categoryId?: string,
+		tagIds?: string[],
 	): Promise<void> {
 		await this.userRepository
 			.createQueryBuilder()
@@ -811,11 +802,23 @@ export class PostsService extends BaseServiceAbstract<Post> {
 				.where('id = :id', { id: categoryId })
 				.execute();
 		}
+
+		if (tagIds?.length) {
+			await this.tagRepository
+				.createQueryBuilder()
+				.update(Tag)
+				.set({
+					usageCount: () => 'GREATEST(0, "usageCount" - 1)',
+				})
+				.whereInIds(tagIds)
+				.execute();
+		}
 	}
 
 	private async adjustCountsOnPublishInTransaction(
 		authorId: string,
 		categoryId: string | undefined,
+		tagIds: string[],
 		manager: EntityManager,
 	): Promise<void> {
 		await manager
@@ -826,11 +829,17 @@ export class PostsService extends BaseServiceAbstract<Post> {
 				.getRepository(Category)
 				.increment({ id: categoryId }, 'postCount', 1);
 		}
+		if (tagIds.length) {
+			await manager
+				.getRepository(Tag)
+				.increment({ id: In(tagIds) }, 'usageCount', 1);
+		}
 	}
 
 	private async adjustCountsOnUnpublishInTransaction(
 		authorId: string,
 		categoryId: string | undefined,
+		tagIds: string[],
 		manager: EntityManager,
 	): Promise<void> {
 		await manager
@@ -852,6 +861,18 @@ export class PostsService extends BaseServiceAbstract<Post> {
 					postCount: () => 'GREATEST(0, "postCount" - 1)',
 				})
 				.where('id = :id', { id: categoryId })
+				.execute();
+		}
+
+		if (tagIds.length) {
+			await manager
+				.getRepository(Tag)
+				.createQueryBuilder()
+				.update(Tag)
+				.set({
+					usageCount: () => 'GREATEST(0, "usageCount" - 1)',
+				})
+				.whereInIds(tagIds)
 				.execute();
 		}
 	}

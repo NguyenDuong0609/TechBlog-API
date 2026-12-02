@@ -243,6 +243,7 @@ describe('PostsService', () => {
 					return { increment: jest.fn().mockResolvedValue(undefined) };
 				}
 				return {
+					findOne: jest.fn().mockResolvedValue(postEntity),
 					findOneBy: jest.fn().mockResolvedValue(postEntity),
 					save: jest.fn().mockImplementation((p) => Promise.resolve(p)),
 				};
@@ -284,6 +285,7 @@ describe('PostsService', () => {
 					return { increment: jest.fn().mockResolvedValue(undefined) };
 				}
 				return {
+					findOne: jest.fn().mockResolvedValue(postEntity),
 					findOneBy: jest.fn().mockResolvedValue(postEntity),
 					save: jest.fn().mockImplementation((p) => Promise.resolve(p)),
 				};
@@ -457,6 +459,72 @@ describe('PostsService', () => {
 				offset: 0,
 			}),
 		);
+	});
+
+	it('should make restoreInTransaction idempotent when post is not soft-deleted and sync tag usageCount', async () => {
+		const tagQb = {
+			update: jest.fn().mockReturnThis(),
+			set: jest.fn().mockReturnThis(),
+			whereInIds: jest.fn().mockReturnThis(),
+			where: jest.fn().mockReturnThis(),
+			execute: jest.fn().mockResolvedValue(undefined),
+		};
+		const userInc = jest.fn().mockResolvedValue(undefined);
+		const catInc = jest.fn().mockResolvedValue(undefined);
+		const tagInc = jest.fn().mockResolvedValue(undefined);
+		const postRestore = jest.fn().mockResolvedValue(undefined);
+
+		const deletedPost = {
+			id: 'post-1',
+			authorId: 'author-1',
+			categoryId: 'cat-1',
+			status: PostStatus.PUBLISHED,
+			deleted_at: new Date(),
+			tags: [{ id: 'tag-1' }, { id: 'tag-2' }],
+		};
+
+		const postRepoMock = {
+			findOne: jest
+				.fn()
+				.mockResolvedValueOnce(deletedPost)
+				.mockResolvedValueOnce({ ...deletedPost, deleted_at: null }),
+			restore: postRestore,
+		};
+
+		const mockManager = {
+			getRepository: jest.fn((entity) => {
+				if (entity === User) return { increment: userInc, createQueryBuilder: jest.fn().mockReturnValue(tagQb) };
+				if (entity === Category) return { increment: catInc, createQueryBuilder: jest.fn().mockReturnValue(tagQb) };
+				if (entity === Tag) return { increment: tagInc, createQueryBuilder: jest.fn().mockReturnValue(tagQb) };
+				return postRepoMock;
+			}),
+		} as any;
+
+		// 1st restore: deleted_at is set -> restores and increments counts including tags
+		await service.restoreInTransaction(
+			'post-1',
+			{ id: 'author-1', role: { name: USER_ROLE.AUTHOR } },
+			mockManager,
+		);
+		expect(postRestore).toHaveBeenCalledTimes(1);
+		expect(userInc).toHaveBeenCalledTimes(1);
+		expect(catInc).toHaveBeenCalledTimes(1);
+		expect(tagInc).toHaveBeenCalledWith(
+			{ id: expect.anything() },
+			'usageCount',
+			1,
+		);
+
+		// 2nd restore: deleted_at is null -> idempotent, no extra restore or count increment
+		await service.restoreInTransaction(
+			'post-1',
+			{ id: 'author-1', role: { name: USER_ROLE.AUTHOR } },
+			mockManager,
+		);
+		expect(postRestore).toHaveBeenCalledTimes(1);
+		expect(userInc).toHaveBeenCalledTimes(1);
+		expect(catInc).toHaveBeenCalledTimes(1);
+		expect(tagInc).toHaveBeenCalledTimes(1);
 	});
 
 	it('should generate valid sitemap xml', async () => {
