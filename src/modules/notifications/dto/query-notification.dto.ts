@@ -1,11 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class QueryNotificationDto {
 	@ApiPropertyOptional({ example: false, description: 'Filter by read/unread status' })
 	@IsOptional()
-	@Type(() => Boolean)
+	@Transform(({ value }) =>
+		value === 'true' ? true : value === 'false' ? false : value,
+	)
 	@IsBoolean()
 	isRead?: boolean;
 

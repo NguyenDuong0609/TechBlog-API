@@ -66,6 +66,7 @@ export const validationSchema = Joi.object({
 			otherwise: Joi.string().allow('').optional(),
 		}),
 	AUDIT_RETENTION_DAYS: Joi.number().integer().min(0).max(36500).default(0),
+	NOTIFICATION_RETENTION_DAYS: Joi.number().integer().min(0).max(36500).default(30),
 	ENABLE_PGAUDIT: Joi.boolean().default(false),
 	ENABLE_ACCOUNT_EMAIL_FLOWS: Joi.boolean()
 		.default(false)

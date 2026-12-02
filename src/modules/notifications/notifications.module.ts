@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Notification } from './entities/notification.entity';
 import { NotificationsService } from './services/notifications.service';
@@ -13,7 +13,7 @@ import { User } from '../users/entities/user.entity';
 	imports: [
 		TypeOrmModule.forFeature([Notification, User]),
 		AuditLogModule,
-		QueueModule,
+		forwardRef(() => QueueModule),
 	],
 	controllers: [NotificationsController],
 	providers: [

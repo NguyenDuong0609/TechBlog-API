@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DeepPartial, Repository } from 'typeorm';
 import { Notification } from '@modules/notifications/entities/notification.entity';
 import { NotificationsRepositoryInterface } from '@modules/notifications/interfaces/notifications.interface';
 import { QueryNotificationDto } from '@modules/notifications/dto/query-notification.dto';
@@ -17,6 +17,12 @@ export class NotificationRepository
 		private readonly notificationRepository: Repository<Notification>,
 	) {
 		super(notificationRepository);
+	}
+
+	async createMany(dtos: DeepPartial<Notification>[]): Promise<Notification[]> {
+		if (!dtos.length) return [];
+		const entities = this.notificationRepository.create(dtos);
+		return this.notificationRepository.save(entities, { chunk: 500 });
 	}
 
 	async findByUser(
@@ -58,6 +64,19 @@ export class NotificationRepository
 			{ userId, isRead: false },
 			{ isRead: true },
 		);
+	}
+
+	async deleteOldReadNotifications(olderThanDays: number): Promise<number> {
+		if (olderThanDays <= 0) return 0;
+		const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
+		const result = await this.notificationRepository
+			.createQueryBuilder()
+			.delete()
+			.from(Notification)
+			.where('isRead = :isRead', { isRead: true })
+			.andWhere('created_at < :cutoff', { cutoff })
+			.execute();
+		return result.affected || 0;
 	}
 }
 

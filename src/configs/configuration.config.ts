@@ -121,6 +121,12 @@ export default () => ({
 	audit: {
 		retentionDays: parseInt(process.env.AUDIT_RETENTION_DAYS, 10) || 0,
 	},
+	notifications: {
+		retentionDays:
+			process.env.NOTIFICATION_RETENTION_DAYS !== undefined
+				? parseInt(process.env.NOTIFICATION_RETENTION_DAYS, 10)
+				: 30,
+	},
 	google: {
 		clientId: process.env.GOOGLE_CLIENT_ID,
 		clientSecret: process.env.GOOGLE_CLIENT_SECRET,

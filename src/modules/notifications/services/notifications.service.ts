@@ -6,7 +6,7 @@ import {
 	Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { BaseServiceAbstract } from 'src/services/base/base.abstract.service';
 import { Notification } from '../entities/notification.entity';
 import { NotificationsRepositoryInterface } from '../interfaces/notifications.interface';
@@ -25,6 +25,13 @@ export interface EmailQueueDispatcherInterface {
 
 export const NOTIFICATIONS_CACHE_NAMESPACE = 'notifications';
 const NOTIFICATIONS_CACHE_TTL_MS = 15_000;
+
+const EMAIL_NOTIFICATION_TYPES = new Set<NotificationType>([
+	NotificationType.POST_APPROVED,
+	NotificationType.POST_REJECTED,
+	NotificationType.NEW_POST_FROM_FOLLOWING,
+	NotificationType.REPLY,
+]);
 
 @Injectable()
 export class NotificationsService extends BaseServiceAbstract<Notification> {
@@ -49,8 +56,35 @@ export class NotificationsService extends BaseServiceAbstract<Notification> {
 			isRead: false,
 		});
 
-		// Realtime push to recipient's private room
-		this.socketService.emitToUser(dto.userId, 'new_notification', {
+		this.emitRealtime(notification);
+		this.enqueueEmails([notification]);
+
+		await this.cache?.invalidate(NOTIFICATIONS_CACHE_NAMESPACE);
+		return notification;
+	}
+
+	async createMany(dtos: CreateNotificationDto[]): Promise<Notification[]> {
+		if (!dtos.length) return [];
+
+		const payload = dtos.map((dto) => ({ ...dto, isRead: false }));
+		const notifications =
+			typeof this.notificationRepository.createMany === 'function'
+				? await this.notificationRepository.createMany(payload)
+				: await Promise.all(
+						payload.map((item) => this.notificationRepository.create(item)),
+					);
+
+		for (const notification of notifications) {
+			this.emitRealtime(notification);
+		}
+		this.enqueueEmails(notifications);
+
+		await this.cache?.invalidate(NOTIFICATIONS_CACHE_NAMESPACE);
+		return notifications;
+	}
+
+	private emitRealtime(notification: Notification): void {
+		this.socketService.emitToUser(notification.userId, 'new_notification', {
 			id: notification.id,
 			type: notification.type,
 			title: notification.title,
@@ -60,52 +94,57 @@ export class NotificationsService extends BaseServiceAbstract<Notification> {
 			isRead: false,
 			actorId: notification.actorId,
 		});
-
-		// Send email notification via BullMQ for important events
-		if (
-			this.queueService &&
-			this.userRepository &&
-			[
-				NotificationType.POST_APPROVED,
-				NotificationType.POST_REJECTED,
-				NotificationType.NEW_POST_FROM_FOLLOWING,
-				NotificationType.REPLY,
-			].includes(dto.type as NotificationType)
-		) {
-			this.userRepository
-				.findOneBy({ id: dto.userId })
-				.then((user) => {
-					if (user?.email) {
-						this.queueService
-							?.addEmailJob({
-								to: [user.email],
-								subject: dto.title,
-								template: 'notification',
-								context: {
-									name:
-										`${user.first_name || ''} ${user.last_name || ''}`.trim() ||
-										user.username,
-									title: dto.title,
-									message: dto.message,
-									data: dto.data,
-								},
-							})
-							.catch(() => {});
-					}
-				})
-				.catch(() => {});
-		}
-
-		await this.cache?.invalidate(NOTIFICATIONS_CACHE_NAMESPACE);
-		return notification;
 	}
 
-	async createMany(dtos: CreateNotificationDto[]): Promise<Notification[]> {
-		const results: Notification[] = [];
-		for (const dto of dtos) {
-			results.push(await this.create(dto));
+	private enqueueEmails(notifications: Notification[]): void {
+		if (!this.queueService || !this.userRepository) return;
+
+		const emailCandidates = notifications.filter((n) =>
+			EMAIL_NOTIFICATION_TYPES.has(n.type),
+		);
+		if (!emailCandidates.length) return;
+
+		const userIds = Array.from(new Set(emailCandidates.map((n) => n.userId)));
+		this.userRepository
+			.find({
+				where: { id: In(userIds) },
+				select: ['id', 'email', 'first_name', 'last_name', 'username'],
+			})
+			.then((users) => {
+				const userMap = new Map(users.map((u) => [u.id, u]));
+				for (const notification of emailCandidates) {
+					const user = userMap.get(notification.userId);
+					if (!user?.email) continue;
+					const name =
+						`${user.first_name || ''} ${user.last_name || ''}`.trim() ||
+						user.username;
+					this.queueService
+						?.addEmailJob({
+							to: [user.email],
+							subject: notification.title,
+							template: 'notification',
+							context: {
+								name,
+								title: notification.title,
+								message: notification.message,
+								data: notification.data,
+							},
+						})
+						.catch(() => {});
+				}
+			})
+			.catch(() => {});
+	}
+
+	async cleanupOldReadNotifications(olderThanDays: number): Promise<number> {
+		const deleted =
+			await this.notificationRepository.deleteOldReadNotifications(
+				olderThanDays,
+			);
+		if (deleted > 0) {
+			await this.cache?.invalidate(NOTIFICATIONS_CACHE_NAMESPACE);
 		}
-		return results;
+		return deleted;
 	}
 
 	async findByUser(
