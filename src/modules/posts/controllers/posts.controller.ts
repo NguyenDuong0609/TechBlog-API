@@ -30,6 +30,7 @@ import { UpdatePostDto } from '../dto/update-post.dto';
 import { QueryPostDto } from '../dto/query-post.dto';
 import { SearchPostDto } from '../dto/search-post.dto';
 import { RejectPostDto } from '../dto/approve-reject.dto';
+import { SchedulePostDto } from '../dto/schedule-post.dto';
 import { JwtAccessTokenGuard } from '@modules/auth/guards/jwt-access-token.guard';
 import { RolesGuard } from '@modules/auth/guards/roles.guard';
 import { Roles } from 'src/decorators/roles.decorator';
@@ -236,6 +237,23 @@ export class PostsController {
 		});
 	}
 
+	// 7a. RELATED POSTS (MUST BE BEFORE :slug)
+	@Get(':slug/related')
+	@ApiOperation({
+		summary: 'Get related published posts by category or tags (Public)',
+	})
+	@ApiParam({ name: 'slug', description: 'Post slug' })
+	async findRelated(
+		@Param('slug') slug: string,
+		@Query('limit') limit?: string,
+	) {
+		const parsedLimit = limit ? parseInt(limit, 10) : 5;
+		return this.postsService.findRelated(
+			slug,
+			Number.isNaN(parsedLimit) ? 5 : parsedLimit,
+		);
+	}
+
 	// 7. PUBLIC DETAIL BY SLUG OR ID
 	@Get(':slug')
 	@ApiOperation({
@@ -245,8 +263,14 @@ export class PostsController {
 		name: 'slug',
 		example: 'building-scalable-realtime-apis-with-nestjs',
 	})
-	async findBySlug(@Param('slug') slug: string) {
-		return this.postsService.findByIdOrSlug(slug);
+	async findBySlug(
+		@Param('slug') slug: string,
+		@Req() request: RequestWithUser,
+	) {
+		return this.postsService.findByIdOrSlug(slug, {
+			userId: request?.user?.id,
+			ip: request?.ip,
+		});
 	}
 
 	// 8. CREATE POST
@@ -350,6 +374,7 @@ export class PostsController {
 				manager,
 			);
 		});
+		await this.postsService.cancelScheduledJobIfAny(id);
 	}
 
 	// 8b. RESTORE POST
@@ -586,4 +611,86 @@ export class PostsController {
 		);
 		return post;
 	}
+
+	// 14. ADMIN SCHEDULE PUBLISH
+	@Post(':id/schedule')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN)
+	@ApiSuccessMessage('POST_UPDATED')
+	@ApiOperation({ summary: 'Admin schedule post for future publication' })
+	@ApiParam({ name: 'id', description: 'Post UUID' })
+	@ApiBody({ type: SchedulePostDto })
+	async schedule(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body() scheduleDto: SchedulePostDto,
+		@Req() request: RequestWithUser,
+	) {
+		const { post, scheduledAt } = await this.dataSource.transaction(
+			async (manager) => {
+				const result = await this.postsService.scheduleInTransaction(
+					id,
+					scheduleDto.scheduledAt,
+					request.user.id,
+					manager,
+				);
+				await this.auditLog.recordEvent(
+					{
+						eventType: 'business',
+						action: 'POST_SCHEDULED',
+						actorUserId: request.user.id,
+						resourceType: 'Post',
+						resourceId: id,
+						metadata: { scheduledAt: scheduledAtIso(result.scheduledAt) },
+					},
+					manager,
+				);
+				return result;
+			},
+		);
+
+		await this.postsService.schedulePublishJob(post.id, scheduledAt);
+		return post;
+	}
+
+	// 15. ADMIN CANCEL SCHEDULE
+	@Post(':id/cancel-schedule')
+	@ApiBearerAuth('token')
+	@UseGuards(JwtAccessTokenGuard, RolesGuard)
+	@Roles(USER_ROLE.ADMIN)
+	@ApiSuccessMessage('POST_UPDATED')
+	@ApiOperation({
+		summary: 'Admin cancel scheduled publication (SCHEDULED -> DRAFT)',
+	})
+	@ApiParam({ name: 'id', description: 'Post UUID' })
+	async cancelSchedule(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Req() request: RequestWithUser,
+	) {
+		const post = await this.dataSource.transaction(async (manager) => {
+			const updated = await this.postsService.cancelScheduleInTransaction(
+				id,
+				request.user.id,
+				manager,
+			);
+			await this.auditLog.recordEvent(
+				{
+					eventType: 'business',
+					action: 'POST_SCHEDULE_CANCELLED',
+					actorUserId: request.user.id,
+					resourceType: 'Post',
+					resourceId: id,
+				},
+				manager,
+			);
+			return updated;
+		});
+
+		await this.postsService.cancelScheduledJobIfAny(id);
+		return post;
+	}
+}
+
+function scheduledAtIso(d: Date): string {
+	return d instanceof Date ? d.toISOString() : String(d);
 }

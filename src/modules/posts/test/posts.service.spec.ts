@@ -766,4 +766,126 @@ describe('PostsService', () => {
 			NotFoundException,
 		);
 	});
+
+	it('should deduplicate view count using hashed IP via cache.setIfAbsent', async () => {
+		const mockCache = {
+			invalidate: jest.fn(),
+			getOrSet: jest.fn((_ns, _key, _ttl, fn) => fn()),
+			setIfAbsent: jest
+				.fn()
+				.mockResolvedValueOnce(true)
+				.mockResolvedValueOnce(false),
+		};
+		const svcWithCache = new PostsService(
+			mockPostsRepo,
+			mockCategoryRepo,
+			mockTagRepo,
+			mockUserRepo,
+			mockTagsService,
+			mockCache as any,
+		);
+		mockPostsRepo.findBySlug.mockResolvedValue({
+			id: 'post-1',
+			slug: 'dedup-post',
+			status: PostStatus.PUBLISHED,
+		});
+
+		await svcWithCache.findBySlug('dedup-post', { ip: '192.168.1.10' });
+		await svcWithCache.findBySlug('dedup-post', { ip: '192.168.1.10' });
+
+		expect(mockCache.setIfAbsent).toHaveBeenCalledTimes(2);
+		expect(mockCache.setIfAbsent.mock.calls[0][0]).not.toContain('192.168.1.10');
+		expect(mockPostsRepo.incrementView).toHaveBeenCalledTimes(1);
+	});
+
+	it('should return related published posts and public author profile without sensitive fields', async () => {
+		mockPostsRepo.findRelatedPosts = jest.fn().mockResolvedValue([{ id: 'post-2' }]);
+		mockPostsRepo.findBySlug.mockResolvedValue({
+			id: 'post-1',
+			slug: 'main-post',
+			status: PostStatus.PUBLISHED,
+			categoryId: 'cat-1',
+			tags: [{ id: 'tag-1' }],
+		});
+
+		const related = await service.findRelated('main-post', 5);
+		expect(related).toHaveLength(1);
+		expect(mockPostsRepo.findRelatedPosts).toHaveBeenCalledWith(
+			'post-1',
+			'cat-1',
+			['tag-1'],
+			5,
+		);
+
+		mockUserRepo.findOne = jest.fn().mockResolvedValue({
+			id: 'author-1',
+			username: 'janedoe',
+			first_name: 'Jane',
+			last_name: 'Doe',
+			email: 'private@example.com',
+			password: 'secret',
+			isActive: true,
+			postCount: 3,
+			bio: 'Tech writer',
+		});
+		const profile = await service.getPublicAuthorProfile('janedoe', 0, 10);
+		expect(profile.author.username).toBe('janedoe');
+		expect(profile.author.email).toBeUndefined();
+		expect(profile.author.password).toBeUndefined();
+	});
+
+	it('should schedule, cancel schedule, and idempotently publish scheduled post', async () => {
+		const futureIso = new Date(Date.now() + 3600_000).toISOString();
+		const postEntity: any = {
+			id: 'post-1',
+			title: 'Scheduled Post',
+			slug: 'scheduled-post',
+			authorId: 'author-1',
+			categoryId: 'cat-1',
+			status: PostStatus.PENDING,
+			publishedAt: null,
+			tags: [],
+		};
+		const mockManager = {
+			getRepository: jest.fn((entity) => {
+				if (entity === User || entity === Category || entity === Tag) {
+					return { increment: jest.fn().mockResolvedValue(undefined) };
+				}
+				return {
+					findOneBy: jest.fn().mockResolvedValue(postEntity),
+					findOne: jest.fn().mockResolvedValue(postEntity),
+					save: jest.fn(async (v) => v),
+				};
+			}),
+		} as any;
+
+		await expect(
+			service.scheduleInTransaction(
+				'post-1',
+				new Date(Date.now() - 1000).toISOString(),
+				'admin-1',
+				mockManager,
+			),
+		).rejects.toThrow(BadRequestException);
+
+		const scheduled = await service.scheduleInTransaction(
+			'post-1',
+			futureIso,
+			'admin-1',
+			mockManager,
+		);
+		expect(scheduled.post.status).toBe(PostStatus.SCHEDULED);
+
+		mockUserRepo.manager = {
+			transaction: jest.fn((cb) => cb(mockManager)),
+		};
+
+		const publishedFirst = await service.publishScheduledPost('post-1');
+		expect(publishedFirst).toBe(true);
+		expect(postEntity.status).toBe(PostStatus.PUBLISHED);
+
+		// Second call is idempotent -> returns false
+		const publishedSecond = await service.publishScheduledPost('post-1');
+		expect(publishedSecond).toBe(false);
+	});
 });

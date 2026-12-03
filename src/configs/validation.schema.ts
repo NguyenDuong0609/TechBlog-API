@@ -74,6 +74,10 @@ export const validationSchema = Joi.object({
 	POST_MAX_REVISIONS: Joi.number().integer().min(1).max(500).default(50),
 	POST_PREVIEW_TOKEN_TTL: Joi.string().default('24h'),
 	POST_PREVIEW_SECRET: Joi.string().allow('').optional(),
+	POST_VIEW_DEDUP_TTL_SECONDS: Joi.number().integer().min(0).default(1800),
+	POST_VIEW_IP_SALT: Joi.string().allow('').optional(),
+	NOTIFICATION_UNSUBSCRIBE_SECRET: Joi.string().allow('').optional(),
+	NOTIFICATION_UNSUBSCRIBE_TTL: Joi.string().default('30d'),
 	ENABLE_PGAUDIT: Joi.boolean().default(false),
 	ENABLE_ACCOUNT_EMAIL_FLOWS: Joi.boolean()
 		.default(false)

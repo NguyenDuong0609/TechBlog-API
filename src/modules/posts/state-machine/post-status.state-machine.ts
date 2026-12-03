@@ -9,10 +9,16 @@ export const PostStatusTransitionMap: Record<
 	[PostStatus.DRAFT]: {
 		[PostStatus.PENDING]: [USER_ROLE.AUTHOR, USER_ROLE.ADMIN],
 		[PostStatus.PUBLISHED]: [USER_ROLE.ADMIN],
+		[PostStatus.SCHEDULED]: [USER_ROLE.ADMIN],
 	},
 	[PostStatus.PENDING]: {
 		[PostStatus.PUBLISHED]: [USER_ROLE.ADMIN],
 		[PostStatus.DRAFT]: [USER_ROLE.ADMIN, USER_ROLE.AUTHOR],
+		[PostStatus.SCHEDULED]: [USER_ROLE.ADMIN],
+	},
+	[PostStatus.SCHEDULED]: {
+		[PostStatus.PUBLISHED]: [USER_ROLE.ADMIN],
+		[PostStatus.DRAFT]: [USER_ROLE.ADMIN],
 	},
 	[PostStatus.PUBLISHED]: {
 		[PostStatus.ARCHIVED]: [USER_ROLE.ADMIN, USER_ROLE.AUTHOR],

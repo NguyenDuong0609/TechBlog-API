@@ -9,7 +9,7 @@ import {
 	UnauthorizedException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BaseServiceAbstract } from 'src/services/base/base.abstract.service';
 import { Post } from '../entities/post.entity';
@@ -780,6 +780,160 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		}
 	}
 
+	async scheduleInTransaction(
+		id: string,
+		scheduledAtInput: string,
+		adminId: string,
+		manager: EntityManager,
+	): Promise<{ post: Post; scheduledAt: Date }> {
+		const scheduledDate = new Date(scheduledAtInput);
+		if (
+			Number.isNaN(scheduledDate.getTime()) ||
+			scheduledDate.getTime() <= Date.now()
+		) {
+			throw new BadRequestException('scheduledAt must be a valid future date');
+		}
+
+		const postRepo = manager.getRepository(Post);
+		const post = await postRepo.findOneBy({ id });
+		if (!post) throw new NotFoundException(`Post #${id} not found`);
+		assertTransition(post.status, PostStatus.SCHEDULED, USER_ROLE.ADMIN);
+
+		post.status = PostStatus.SCHEDULED;
+		post.scheduledAt = scheduledDate;
+		post.approvedById = adminId;
+		const saved = await postRepo.save(post);
+
+		await this.recordModerationLog(
+			saved.id,
+			PostModerationAction.SCHEDULED,
+			adminId,
+			`Scheduled for ${scheduledDate.toISOString()}`,
+			manager,
+		);
+		await this.createRevision(saved, adminId, manager);
+		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+
+		return { post: saved, scheduledAt: scheduledDate };
+	}
+
+	async cancelScheduleInTransaction(
+		id: string,
+		adminId: string,
+		manager: EntityManager,
+	): Promise<Post> {
+		const postRepo = manager.getRepository(Post);
+		const post = await postRepo.findOneBy({ id });
+		if (!post) throw new NotFoundException(`Post #${id} not found`);
+		if (post.status !== PostStatus.SCHEDULED) {
+			throw new BadRequestException('Only SCHEDULED posts can be unscheduled');
+		}
+		assertTransition(post.status, PostStatus.DRAFT, USER_ROLE.ADMIN);
+
+		post.status = PostStatus.DRAFT;
+		post.scheduledAt = null as any;
+		const saved = await postRepo.save(post);
+
+		await this.recordModerationLog(
+			saved.id,
+			PostModerationAction.SCHEDULE_CANCELLED,
+			adminId,
+			undefined,
+			manager,
+		);
+		await this.createRevision(saved, adminId, manager);
+		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+
+		return saved;
+	}
+
+	async schedulePublishJob(postId: string, scheduledAt: Date): Promise<void> {
+		if (!this.queueService) return;
+		try {
+			await this.queueService.schedulePostPublishJob(postId, scheduledAt);
+		} catch {
+			// Best-effort enqueue; overdue cron scan provides fallback
+		}
+	}
+
+	async cancelScheduledJobIfAny(postId: string): Promise<void> {
+		if (!this.queueService) return;
+		try {
+			await this.queueService.cancelScheduledPostPublishJob(postId);
+		} catch {
+			// Best-effort cleanup
+		}
+	}
+
+	async publishScheduledPost(postId: string): Promise<boolean> {
+		const result = await this.userRepository.manager.transaction(
+			async (manager) => {
+				const postRepo = manager.getRepository(Post);
+				const post = await postRepo.findOne({
+					where: { id: postId },
+					relations: ['tags'],
+				});
+				if (!post || post.status !== PostStatus.SCHEDULED) {
+					return null;
+				}
+				assertTransition(post.status, PostStatus.PUBLISHED, USER_ROLE.ADMIN);
+
+				const isFirstPublish = !post.publishedAt;
+				const now = new Date();
+				post.status = PostStatus.PUBLISHED;
+				post.publishedAt = post.publishedAt ?? now;
+				post.approvedAt = now;
+				post.scheduledAt = null as any;
+				const saved = await postRepo.save(post);
+
+				const tagIds = post.tags?.map((t) => t.id) || [];
+				await this.adjustCountsOnPublishInTransaction(
+					post.authorId,
+					post.categoryId,
+					tagIds,
+					manager,
+				);
+				await this.recordModerationLog(
+					saved.id,
+					PostModerationAction.PUBLISHED,
+					post.approvedById,
+					'Published by scheduled job',
+					manager,
+				);
+				await this.createRevision(saved, post.approvedById, manager);
+				await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+
+				return { post: saved, isFirstPublish };
+			},
+		);
+
+		if (!result) return false;
+		await this.notifyAfterApprove(
+			result.post,
+			result.post.approvedById || result.post.authorId,
+			result.isFirstPublish,
+		);
+		return true;
+	}
+
+	async publishOverdueScheduledPosts(): Promise<number> {
+		const overdue = await this.userRepository.manager.getRepository(Post).find({
+			where: {
+				status: PostStatus.SCHEDULED,
+				scheduledAt: LessThanOrEqual(new Date()),
+			},
+			select: ['id'],
+			take: 50,
+		});
+		let published = 0;
+		for (const item of overdue) {
+			if (await this.publishScheduledPost(item.id)) {
+				published++;
+			}
+		}
+		return published;
+	}
+
 	async findPublic(query: QueryPostDto): Promise<FindAllResponse<Post>> {
 		if (!this.cache) {
 			return this.postsRepository.findPublic(query);
@@ -804,6 +958,86 @@ export class PostsService extends BaseServiceAbstract<Post> {
 			POSTS_CACHE_TTL_MS,
 			() => this.postsRepository.findPublic(query),
 		);
+	}
+
+	async findRelated(slug: string, limit = 5): Promise<Post[]> {
+		const safeLimit = Math.min(20, Math.max(1, Math.floor(limit || 5)));
+
+		const load = async () => {
+			const post = await this.postsRepository.findBySlug(slug);
+			if (!post || post.status !== PostStatus.PUBLISHED) {
+				throw new NotFoundException(`Post with slug "${slug}" not found`);
+			}
+			const tagIds = post.tags?.map((t) => t.id) || [];
+			return this.postsRepository.findRelatedPosts(
+				post.id,
+				post.categoryId,
+				tagIds,
+				safeLimit,
+			);
+		};
+
+		if (!this.cache) {
+			return load();
+		}
+
+		return this.cache.getOrSet(
+			POSTS_CACHE_NAMESPACE,
+			AppCacheKeyBuilder.build({
+				route: '/posts/related',
+				params: { slug },
+				query: { limit: safeLimit },
+			}),
+			POSTS_CACHE_TTL_MS,
+			load,
+		);
+	}
+
+	async getPublicAuthorProfile(
+		identifier: string,
+		offset = 0,
+		limit = 10,
+	): Promise<{
+		author: Record<string, any>;
+		posts: FindAllResponse<Post>;
+	}> {
+		const isUUID =
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+				identifier,
+			);
+		const user = await this.userRepository.findOne({
+			where: isUUID
+				? { id: identifier, isActive: true }
+				: { username: identifier, isActive: true },
+		});
+		if (!user) {
+			throw new NotFoundException(`Author "${identifier}" not found`);
+		}
+
+		const safeLimit = Math.min(50, Math.max(1, Math.floor(limit || 10)));
+		const safeOffset = Math.max(0, Math.floor(offset || 0));
+
+		const posts = await this.postsRepository.findPublic({
+			authorId: user.id,
+			offset: safeOffset,
+			limit: safeLimit,
+		});
+
+		return {
+			author: {
+				id: user.id,
+				username: user.username,
+				first_name: user.first_name,
+				last_name: user.last_name,
+				fullName: `${user.first_name} ${user.last_name}`.trim(),
+				avatar: user.avatarUrl || user.avatar,
+				bio: user.bio,
+				headline: user.headline,
+				socialLinks: user.socialLinks ?? {},
+				postCount: user.postCount ?? 0,
+			},
+			posts,
+		};
 	}
 
 	async search(dto: SearchPostDto): Promise<FindAllResponse<Post>> {
@@ -844,19 +1078,26 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`;
 	}
 
-	async findBySlug(slug: string): Promise<Post> {
+	async findBySlug(
+		slug: string,
+		viewer?: { userId?: string; ip?: string },
+	): Promise<Post> {
 		const post = await this.postsRepository.findBySlug(slug);
 		if (!post || post.status !== PostStatus.PUBLISHED) {
 			throw new NotFoundException(`Post with slug "${slug}" not found`);
 		}
 
-		// Fire-and-forget view count increment
-		this.postsRepository.incrementView(post.id).catch(() => {});
+		if (await this.shouldCountView(post.id, viewer)) {
+			this.postsRepository.incrementView(post.id).catch(() => {});
+		}
 
 		return post;
 	}
 
-	async findByIdOrSlug(identifier: string): Promise<Post> {
+	async findByIdOrSlug(
+		identifier: string,
+		viewer?: { userId?: string; ip?: string },
+	): Promise<Post> {
 		const isUUID =
 			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
 				identifier,
@@ -866,11 +1107,42 @@ export class PostsService extends BaseServiceAbstract<Post> {
 				relations: ['category', 'tags'],
 			});
 			if (post && post.status === PostStatus.PUBLISHED) {
-				this.postsRepository.incrementView(post.id).catch(() => {});
+				if (await this.shouldCountView(post.id, viewer)) {
+					this.postsRepository.incrementView(post.id).catch(() => {});
+				}
 				return post;
 			}
 		}
-		return this.findBySlug(identifier);
+		return this.findBySlug(identifier, viewer);
+	}
+
+	private async shouldCountView(
+		postId: string,
+		viewer?: { userId?: string; ip?: string },
+	): Promise<boolean> {
+		if (
+			!this.cache ||
+			typeof this.cache.setIfAbsent !== 'function' ||
+			!viewer ||
+			(!viewer.userId && !viewer.ip)
+		) {
+			return true;
+		}
+
+		const ttlSeconds = Number(process.env.POST_VIEW_DEDUP_TTL_SECONDS ?? 1800);
+		if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+			return true;
+		}
+
+		const identity = viewer.userId
+			? viewer.userId
+			: crypto
+					.createHash('sha256')
+					.update(`${process.env.POST_VIEW_IP_SALT || ''}:${viewer.ip}`)
+					.digest('hex');
+
+		const key = `post:view:${postId}:${identity}`;
+		return this.cache.setIfAbsent(key, '1', ttlSeconds);
 	}
 
 	async findMyPosts(

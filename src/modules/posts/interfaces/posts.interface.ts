@@ -13,6 +13,12 @@ export interface PostsRepositoryInterface extends BaseRepositoryInterface<Post> 
 	): Promise<FindAllResponse<Post>>;
 	findAllAdmin(query: QueryPostDto): Promise<FindAllResponse<Post>>;
 	countPending(): Promise<number>;
+	findRelatedPosts(
+		postId: string,
+		categoryId: string | undefined,
+		tagIds: string[],
+		limit: number,
+	): Promise<Post[]>;
 	incrementView(id: string, step?: number): Promise<void>;
 	incrementReaction(id: string, step?: number): Promise<void>;
 	decrementReaction(id: string, step?: number): Promise<void>;

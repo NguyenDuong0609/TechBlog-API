@@ -91,6 +91,30 @@ export class AppCacheService implements OnModuleDestroy {
 		}
 	}
 
+	async setIfAbsent(
+		key: string,
+		value: string,
+		ttlSeconds: number,
+	): Promise<boolean> {
+		if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+			return true;
+		}
+		try {
+			await this.ensureConnected();
+			const result = await this.redis.set(
+				key,
+				value,
+				'EX',
+				Math.floor(ttlSeconds),
+				'NX',
+			);
+			return result === 'OK';
+		} catch (error) {
+			this.warnCacheFailure(error);
+			return true;
+		}
+	}
+
 	onModuleDestroy(): void {
 		this.redis.disconnect();
 	}

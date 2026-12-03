@@ -145,6 +145,53 @@ export class PostRepository
 		});
 	}
 
+	async findRelatedPosts(
+		postId: string,
+		categoryId: string | undefined,
+		tagIds: string[],
+		limit: number,
+	): Promise<Post[]> {
+		if (!categoryId && !tagIds.length) {
+			return [];
+		}
+
+		const qb = this.postRepository
+			.createQueryBuilder('post')
+			.leftJoinAndSelect('post.author', 'author')
+			.leftJoinAndSelect('post.category', 'category')
+			.leftJoinAndSelect('post.tags', 'tags')
+			.where('post.status = :published', { published: PostStatus.PUBLISHED })
+			.andWhere('post.id != :postId', { postId });
+
+		if (categoryId && tagIds.length) {
+			qb.andWhere(
+				'(post.categoryId = :categoryId OR tags.id IN (:...tagIds))',
+				{ categoryId, tagIds },
+			);
+		} else if (categoryId) {
+			qb.andWhere('post.categoryId = :categoryId', { categoryId });
+		} else {
+			qb.andWhere('tags.id IN (:...tagIds)', { tagIds });
+		}
+
+		if (tagIds.length) {
+			qb.addSelect(
+				'COUNT(DISTINCT CASE WHEN tags.id IN (:...tagIds) THEN tags.id END)',
+				'matching_tags',
+			)
+				.groupBy('post.id')
+				.addGroupBy('author.id')
+				.addGroupBy('category.id')
+				.addGroupBy('tags.id')
+				.orderBy('matching_tags', 'DESC')
+				.addOrderBy('post.publishedAt', 'DESC');
+		} else {
+			qb.orderBy('post.publishedAt', 'DESC');
+		}
+
+		return qb.take(limit).getMany();
+	}
+
 	async incrementView(id: string, step = 1): Promise<void> {
 		await this.postRepository.increment({ id }, 'viewCount', step);
 	}

@@ -22,6 +22,10 @@ describe('PostStatusStateMachine', () => {
 		[PostStatus.PUBLISHED, PostStatus.ARCHIVED, USER_ROLE.AUTHOR],
 		[PostStatus.ARCHIVED, PostStatus.DRAFT, USER_ROLE.ADMIN],
 		[PostStatus.ARCHIVED, PostStatus.PUBLISHED, USER_ROLE.ADMIN],
+		[PostStatus.DRAFT, PostStatus.SCHEDULED, USER_ROLE.ADMIN],
+		[PostStatus.PENDING, PostStatus.SCHEDULED, USER_ROLE.ADMIN],
+		[PostStatus.SCHEDULED, PostStatus.PUBLISHED, USER_ROLE.ADMIN],
+		[PostStatus.SCHEDULED, PostStatus.DRAFT, USER_ROLE.ADMIN],
 	])('allows %s -> %s for role %s', (from, to, role) => {
 		expect(() => assertTransition(from, to, role)).not.toThrow();
 	});
@@ -31,6 +35,10 @@ describe('PostStatusStateMachine', () => {
 		[PostStatus.PENDING, PostStatus.PUBLISHED, USER_ROLE.AUTHOR],
 		[PostStatus.ARCHIVED, PostStatus.DRAFT, USER_ROLE.AUTHOR],
 		[PostStatus.ARCHIVED, PostStatus.PUBLISHED, USER_ROLE.AUTHOR],
+		[PostStatus.DRAFT, PostStatus.SCHEDULED, USER_ROLE.AUTHOR],
+		[PostStatus.PENDING, PostStatus.SCHEDULED, USER_ROLE.AUTHOR],
+		[PostStatus.SCHEDULED, PostStatus.PUBLISHED, USER_ROLE.AUTHOR],
+		[PostStatus.SCHEDULED, PostStatus.DRAFT, USER_ROLE.AUTHOR],
 		[PostStatus.DRAFT, PostStatus.PENDING, USER_ROLE.USER],
 	])('forbids %s -> %s for role %s', (from, to, role) => {
 		expect(() => assertTransition(from, to, role)).toThrow(ForbiddenException);
