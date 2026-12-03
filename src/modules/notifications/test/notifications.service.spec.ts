@@ -9,6 +9,7 @@ describe('NotificationsService', () => {
 	let cache: Record<string, jest.Mock>;
 	let queueService: Record<string, jest.Mock>;
 	let userRepo: Record<string, jest.Mock>;
+	let prefRepo: Record<string, jest.Mock>;
 
 	beforeEach(() => {
 		notificationRepo = {
@@ -58,12 +59,20 @@ describe('NotificationsService', () => {
 			]),
 		};
 
+		prefRepo = {
+			find: jest.fn(async () => []),
+			findOne: jest.fn(async () => null),
+			create: jest.fn((v) => v),
+			save: jest.fn(async (v) => v),
+		};
+
 		service = new NotificationsService(
 			notificationRepo as never,
 			socketService as never,
 			cache as never,
 			queueService as never,
 			userRepo as never,
+			prefRepo as never,
 		);
 	});
 
@@ -144,6 +153,50 @@ describe('NotificationsService', () => {
 		expect(deleted).toBe(4);
 		expect(notificationRepo.deleteOldReadNotifications).toHaveBeenCalledWith(30);
 		expect(cache.invalidate).toHaveBeenCalledWith(NOTIFICATIONS_CACHE_NAMESPACE);
+	});
+
+	it('should prevent disabling mandatory in-app notifications and honor user preferences + unsubscribe token', async () => {
+		await expect(
+			service.updatePreference('user-1', {
+				type: NotificationType.POST_APPROVED,
+				inAppEnabled: false,
+			}),
+		).rejects.toThrow('cannot be disabled');
+
+		prefRepo.find.mockResolvedValueOnce([
+			{
+				userId: 'user-1',
+				type: NotificationType.NEW_POST_FROM_FOLLOWING,
+				inAppEnabled: false,
+				emailEnabled: false,
+			},
+		]);
+
+		const created = await service.create({
+			userId: 'user-1',
+			type: NotificationType.NEW_POST_FROM_FOLLOWING,
+			title: 'New Post',
+			message: 'Hello',
+		});
+		expect(created).toBeNull();
+		expect(notificationRepo.create).not.toHaveBeenCalled();
+
+		const token = service.generateUnsubscribeToken(
+			'user-1',
+			NotificationType.NEW_POST_FROM_FOLLOWING,
+		);
+		const res = await service.unsubscribeByToken(token);
+		expect(res).toEqual({
+			success: true,
+			type: NotificationType.NEW_POST_FROM_FOLLOWING,
+		});
+		expect(prefRepo.save).toHaveBeenCalledWith(
+			expect.objectContaining({
+				userId: 'user-1',
+				type: NotificationType.NEW_POST_FROM_FOLLOWING,
+				emailEnabled: false,
+			}),
+		);
 	});
 });
 

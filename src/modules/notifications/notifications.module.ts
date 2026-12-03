@@ -1,6 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Notification } from './entities/notification.entity';
+import { NotificationPreference } from './entities/notification-preference.entity';
 import { NotificationsService } from './services/notifications.service';
 import { NotificationsController } from './controllers/notifications.controller';
 import { NotificationRepository } from '@repositories/notification.repository';
@@ -11,7 +12,7 @@ import { User } from '../users/entities/user.entity';
 
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([Notification, User]),
+		TypeOrmModule.forFeature([Notification, NotificationPreference, User]),
 		AuditLogModule,
 		forwardRef(() => QueueModule),
 	],
@@ -30,4 +31,3 @@ import { User } from '../users/entities/user.entity';
 	exports: [NotificationsService, 'NotificationsRepositoryInterface'],
 })
 export class NotificationsModule {}
-

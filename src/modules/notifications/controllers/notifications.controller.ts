@@ -1,4 +1,5 @@
 import {
+	Body,
 	ClassSerializerInterceptor,
 	Controller,
 	Delete,
@@ -6,6 +7,7 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Patch,
+	Post,
 	Query,
 	Req,
 	UseGuards,
@@ -15,11 +17,14 @@ import {
 	ApiBearerAuth,
 	ApiOperation,
 	ApiParam,
+	ApiQuery,
 	ApiTags,
 } from '@nestjs/swagger';
 import { NotificationsService } from '../services/notifications.service';
 import { QueryNotificationDto } from '../dto/query-notification.dto';
+import { UpdateNotificationPreferenceDto } from '../dto/update-notification-preference.dto';
 import { JwtAccessTokenGuard } from '@modules/auth/guards/jwt-access-token.guard';
+import { Public } from 'src/decorators/auth.decorator';
 import { ApiSuccessMessage } from 'src/decorators/api-success-message.decorator';
 import { RequestWithUser } from 'src/types/requests.type';
 
@@ -47,6 +52,45 @@ export class NotificationsController {
 			request.user.id,
 		);
 		return { unreadCount: count };
+	}
+
+	@Get('preferences')
+	@ApiOperation({ summary: 'Get current user notification preferences' })
+	async getPreferences(@Req() request: RequestWithUser) {
+		return this.notificationsService.getPreferences(request.user.id);
+	}
+
+	@Patch('preferences')
+	@ApiOperation({ summary: 'Update notification preference for a type' })
+	async updatePreference(
+		@Req() request: RequestWithUser,
+		@Body() dto: UpdateNotificationPreferenceDto,
+	) {
+		return this.notificationsService.updatePreference(request.user.id, dto);
+	}
+
+	@Public()
+	@Get('unsubscribe')
+	@ApiOperation({
+		summary: 'Unsubscribe from a notification email type via signed token',
+	})
+	@ApiQuery({ name: 'token', required: true })
+	async unsubscribeGet(@Query('token') token: string) {
+		return this.notificationsService.unsubscribeByToken(token);
+	}
+
+	@Public()
+	@Post('unsubscribe')
+	@ApiOperation({
+		summary: 'Unsubscribe from a notification email type via signed token',
+	})
+	async unsubscribePost(
+		@Query('token') queryToken?: string,
+		@Body('token') bodyToken?: string,
+	) {
+		return this.notificationsService.unsubscribeByToken(
+			queryToken || bodyToken || '',
+		);
 	}
 
 	@Patch(':id/read')
@@ -80,4 +124,3 @@ export class NotificationsController {
 		return { success: true };
 	}
 }
-
