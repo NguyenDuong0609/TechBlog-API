@@ -1,7 +1,7 @@
 export enum PostStatus {
 	DRAFT = 'DRAFT',
 	PENDING = 'PENDING',
+	SCHEDULED = 'SCHEDULED',
 	PUBLISHED = 'PUBLISHED',
 	ARCHIVED = 'ARCHIVED',
 }
-

@@ -18,6 +18,8 @@ export enum PostModerationAction {
 	RESTORED = 'RESTORED',
 	WITHDRAWN = 'WITHDRAWN',
 	PUBLISHED = 'PUBLISHED',
+	SCHEDULED = 'SCHEDULED',
+	SCHEDULE_CANCELLED = 'SCHEDULE_CANCELLED',
 }
 
 @Entity('post_moderation_logs')

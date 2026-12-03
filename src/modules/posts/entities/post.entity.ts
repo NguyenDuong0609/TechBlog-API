@@ -22,6 +22,10 @@ import { SeriesPost } from '../../series/entities/series-post.entity';
 @Index('idx_posts_published_at', ['publishedAt'])
 @Index('idx_posts_category_id', ['categoryId'])
 @Index('idx_posts_level', ['level'])
+@Index('idx_posts_status_published_at', ['status', 'publishedAt'])
+@Index('idx_posts_author_status_created', ['authorId', 'status', 'created_at'])
+@Index('idx_posts_status_submitted_at', ['status', 'submittedAt'])
+@Index('idx_posts_status_scheduled_at', ['status', 'scheduledAt'])
 export class Post extends BaseEntity {
 	@Column({ type: 'varchar', length: 255 })
 	title: string;
@@ -78,6 +82,9 @@ export class Post extends BaseEntity {
 
 	@Column({ type: 'timestamptz', nullable: true })
 	submittedAt?: Date;
+
+	@Column({ type: 'timestamptz', nullable: true })
+	scheduledAt?: Date;
 
 	@Column({ type: 'uuid', nullable: true })
 	approvedById?: string;
