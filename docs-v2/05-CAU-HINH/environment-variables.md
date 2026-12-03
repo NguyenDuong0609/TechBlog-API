@@ -47,6 +47,10 @@ Danh sách đầy đủ các biến môi trường cấu hình hệ thống.
 | `POST_MAX_REVISIONS` | number | `50` | No | Maximum revisions retained per post |
 | `POST_PREVIEW_TOKEN_TTL` | string | `24h` | No | Signed preview token TTL (e.g. `24h`, `60m`) |
 | `POST_PREVIEW_SECRET` | string | - | No | HMAC secret for preview tokens (falls back to `JWT_ACCESS_TOKEN_SECRET`) |
+| `POST_VIEW_DEDUP_TTL_SECONDS` | number | `1800` | No | View count deduplication TTL in seconds (`0` disables) |
+| `POST_VIEW_IP_SALT` | string | - | No | Optional salt for hashing viewer IP in Redis dedup key |
+| `NOTIFICATION_UNSUBSCRIBE_SECRET` | string | - | No | HMAC secret for email unsubscribe tokens |
+| `NOTIFICATION_UNSUBSCRIBE_TTL` | string | `30d` | No | Email unsubscribe token TTL |
 
 ### JWT Authentication
 

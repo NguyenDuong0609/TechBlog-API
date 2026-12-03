@@ -556,3 +556,11 @@ Nếu không cần một module domain:
 - **Khóa sửa khi `PENDING`**: Author sửa bài `PENDING` sẽ tự rút về `DRAFT` (ghi log `WITHDRAWN`, trả `withdrawnFromReview: true`); Admin sửa trực tiếp và ghi audit log.
 - **Lịch sử phiên bản (`post_revisions`)**: Lưu tối đa `POST_MAX_REVISIONS` (mặc định 50) bản ghi mỗi bài. Lưu ý: sửa bài `PUBLISHED` hiện được lưu vết bằng revision + audit log; luồng "bản sửa chờ duyệt" cho bài `PUBLISHED` nằm trong backlog.
 - **Preview bài chưa publish**: `GET /posts/:id/preview` (owner/admin) và `POST /posts/:id/preview-token` -> `GET /posts/preview/:token` (signed HMAC, không tăng `viewCount`).
+
+### Đợt 3 — Khám phá, Preferences & Hẹn giờ xuất bản
+
+- **Chống đếm trùng lượt xem**: Redis `SET post:view:{postId}:{userId|ipHash} 1 EX 1800 NX` (`POST_VIEW_DEDUP_TTL_SECONDS`), fail-open khi Redis lỗi.
+- **Composite Indexes (`1796000000000`)**: `posts(status, publishedAt)`, `posts(authorId, status, created_at)`, `posts(status, submittedAt)`, `posts(status, scheduledAt)` phục vụ feed public, `my posts`, hàng đợi `PENDING` và quét bài `SCHEDULED` quá hạn. (Lưu ý: chạy `EXPLAIN (ANALYZE, BUFFERS)` sau `npm run migration:run` trên PostgreSQL thực tế để kiểm chứng Index Scan).
+- **Notification Preferences & Unsubscribe**: `GET/PATCH /notifications/preferences` (không cho tắt in-app với `POST_APPROVED`, `POST_REJECTED`), `GET/POST /notifications/unsubscribe?token=...` tắt `emailEnabled` bằng HMAC token.
+- **Khám phá**: `GET /posts/:slug/related` (cùng category/tag, cache theo slug + limit) và `GET /authors/:identifier` (public, chỉ trả thông tin công khai + bài `PUBLISHED`).
+- **Hẹn giờ xuất bản (`SCHEDULED`)**: `POST /posts/:id/schedule` & `POST /posts/:id/cancel-schedule` (Admin only), BullMQ delayed job `post:{id}:publish` + cron quét bù mỗi 5 phút (`*/5 * * * *`).
