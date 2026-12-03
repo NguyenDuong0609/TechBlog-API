@@ -13,6 +13,7 @@ import {
 	NotificationCleanupJobData,
 	NotificationJobData,
 	PostPublishedFanOutJobData,
+	PublishScheduledPostJobData,
 } from './interfaces/job-data.interface';
 
 @Injectable()
@@ -37,6 +38,19 @@ export class QueueService implements OnModuleInit {
 				{ pattern: '0 3 * * *' },
 				{
 					name: NOTIFICATION_JOB_NAMES.CLEANUP_OLD_NOTIFICATIONS,
+					data: {},
+					opts: {
+						attempts: 2,
+						removeOnComplete: 10,
+						removeOnFail: 20,
+					},
+				},
+			);
+			await this.notificationQueue.upsertJobScheduler(
+				'overdue-scheduled-posts-scan',
+				{ pattern: '*/5 * * * *' },
+				{
+					name: NOTIFICATION_JOB_NAMES.SCAN_OVERDUE_SCHEDULED_POSTS,
 					data: {},
 					opts: {
 						attempts: 2,
@@ -130,6 +144,42 @@ export class QueueService implements OnModuleInit {
 			},
 		);
 		return job.id;
+	}
+
+	async schedulePostPublishJob(
+		postId: string,
+		scheduledAt: Date,
+	): Promise<string> {
+		const jobId = `post:${postId}:publish`;
+		const existing = await this.notificationQueue.getJob(jobId);
+		if (existing) {
+			await existing.remove().catch(() => {});
+		}
+		const delay = Math.max(0, scheduledAt.getTime() - Date.now());
+		const job = await this.notificationQueue.add(
+			NOTIFICATION_JOB_NAMES.PUBLISH_SCHEDULED_POST,
+			{ postId } as PublishScheduledPostJobData,
+			{
+				jobId,
+				delay,
+				attempts: 3,
+				backoff: {
+					type: 'exponential',
+					delay: 2000,
+				},
+				removeOnComplete: 50,
+				removeOnFail: 100,
+			},
+		);
+		return job.id;
+	}
+
+	async cancelScheduledPostPublishJob(postId: string): Promise<void> {
+		const jobId = `post:${postId}:publish`;
+		const existing = await this.notificationQueue.getJob(jobId);
+		if (existing) {
+			await existing.remove().catch(() => {});
+		}
 	}
 
 	async getJobStatus(queueName: string, jobId: string) {

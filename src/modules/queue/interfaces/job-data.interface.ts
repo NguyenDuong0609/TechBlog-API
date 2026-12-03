@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Job data interface for email queue
  * Used by the email processor to send emails
  */
@@ -27,9 +27,15 @@ export const NOTIFICATION_JOB_NAMES = {
 	SEND_NOTIFICATION: 'send-notification',
 	POST_PUBLISHED_FANOUT: 'post-published-fanout',
 	CLEANUP_OLD_NOTIFICATIONS: 'cleanup-old-notifications',
+	PUBLISH_SCHEDULED_POST: 'publish-scheduled-post',
+	SCAN_OVERDUE_SCHEDULED_POSTS: 'scan-overdue-scheduled-posts',
 } as const;
 
 export interface PostPublishedFanOutJobData {
+	postId: string;
+}
+
+export interface PublishScheduledPostJobData {
 	postId: string;
 }
 

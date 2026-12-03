@@ -1,4 +1,4 @@
-﻿import { forwardRef, Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -10,12 +10,14 @@ import { NotificationProcessor } from './processors/notification.processor';
 import { Post } from '../posts/entities/post.entity';
 import { FollowsModule } from '../follows/follows.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { PostsModule } from '../posts/posts.module';
 
 @Module({
 	imports: [
 		TypeOrmModule.forFeature([Post]),
 		FollowsModule,
 		forwardRef(() => NotificationsModule),
+		forwardRef(() => PostsModule),
 		BullModule.forRootAsync({
 			imports: [ConfigModule],
 			useFactory: async (configService: ConfigService) => ({

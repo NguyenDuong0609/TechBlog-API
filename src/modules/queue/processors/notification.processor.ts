@@ -10,13 +10,18 @@ import {
 	NotificationCleanupJobData,
 	NotificationJobData,
 	PostPublishedFanOutJobData,
+	PublishScheduledPostJobData,
 } from '../interfaces/job-data.interface';
 import { assertMockProcessorAllowed } from './mock-processor-policy';
 import { createContextLogger } from '../../../configs/logger.config';
 import { Post } from '../../posts/entities/post.entity';
-import { NotificationType as AppNotificationType, PostStatus } from '@common/enums';
+import {
+	NotificationType as AppNotificationType,
+	PostStatus,
+} from '@common/enums';
 import { FollowsService } from '../../follows/services/follows.service';
 import { NotificationsService } from '../../notifications/services/notifications.service';
+import { PostsService } from '../../posts/services/posts.service';
 
 const FANOUT_BATCH_SIZE = 500;
 const DEFAULT_RETENTION_DAYS = 30;
@@ -33,6 +38,7 @@ export class NotificationProcessor extends WorkerHost {
 		@Optional() private readonly followsService?: FollowsService,
 		@Optional() private readonly notificationsService?: NotificationsService,
 		@Optional() private readonly configService?: ConfigService,
+		@Optional() private readonly postsService?: PostsService,
 	) {
 		super();
 		this.logger = createContextLogger(NotificationProcessor.name, logger);
@@ -40,7 +46,9 @@ export class NotificationProcessor extends WorkerHost {
 
 	async process(
 		job: Job<
-			NotificationJobData | PostPublishedFanOutJobData | NotificationCleanupJobData
+			| NotificationJobData
+			| PostPublishedFanOutJobData
+			| NotificationCleanupJobData
 		>,
 	): Promise<void> {
 		this.logger.info(
@@ -59,6 +67,14 @@ export class NotificationProcessor extends WorkerHost {
 					await this.handleCleanupOldNotifications(
 						job.data as NotificationCleanupJobData,
 					);
+					break;
+				case NOTIFICATION_JOB_NAMES.PUBLISH_SCHEDULED_POST:
+					await this.postsService?.publishScheduledPost(
+						(job.data as PublishScheduledPostJobData).postId,
+					);
+					break;
+				case NOTIFICATION_JOB_NAMES.SCAN_OVERDUE_SCHEDULED_POSTS:
+					await this.postsService?.publishOverdueScheduledPosts();
 					break;
 				default:
 					assertMockProcessorAllowed('Notification processor');
