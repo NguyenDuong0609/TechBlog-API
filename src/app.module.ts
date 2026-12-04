@@ -37,6 +37,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { CommentsModule } from './modules/comments/comments.module';
+import { AdminManifestModule } from './admin-manifest/admin-manifest.module';
 
 @Module({
 	imports: [
@@ -117,6 +118,7 @@ import { CommentsModule } from './modules/comments/comments.module';
 		DashboardModule,
 		ChatModule,
 		SettingsModule,
+		AdminManifestModule,
 		CommentsModule,
 	],
 	controllers: [AppController, HealthController],
