@@ -201,7 +201,13 @@ export class AuditLogService implements OnModuleInit, OnModuleDestroy {
 			});
 		}
 		const [items, total] = await queryBuilder.getManyAndCount();
-		return { items, total, limit: query.limit, offset: query.offset };
+		return {
+			items,
+			count: total,
+			total,
+			limit: query.limit,
+			offset: query.offset,
+		};
 	}
 
 	private async pruneExpiredEvents(retentionDays: number): Promise<void> {

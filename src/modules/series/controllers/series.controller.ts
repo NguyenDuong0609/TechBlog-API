@@ -47,15 +47,12 @@ export class SeriesController {
 	@ApiOperation({ summary: 'Get all series (Public)' })
 	@ApiQuery({ name: 'offset', required: false, type: Number })
 	@ApiQuery({ name: 'limit', required: false, type: Number })
-	async findAll(
-		@Query('offset') offset = 0,
-		@Query('limit') limit = 10,
-	) {
+	async findAll(@Query('offset') offset = 0, @Query('limit') limit = 10) {
 		const [items, total] = await this.seriesService.findAll({
 			skip: Number(offset) || 0,
 			take: Number(limit) || 10,
 		});
-		return { items, total };
+		return { items, count: total, total };
 	}
 
 	// 1. Author: List my series
@@ -192,11 +189,7 @@ export class SeriesController {
 		@Req() request: RequestWithUser,
 	) {
 		const postIds = body.orderedPostIds || body.postIds || [];
-		await this.seriesService.reorderPosts(
-			id,
-			postIds,
-			request.user,
-		);
+		await this.seriesService.reorderPosts(id, postIds, request.user);
 		return { success: true };
 	}
 
@@ -230,4 +223,3 @@ export class SeriesController {
 		return this.reorderPosts(id, body, request);
 	}
 }
-

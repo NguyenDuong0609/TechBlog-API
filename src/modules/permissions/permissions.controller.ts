@@ -5,6 +5,7 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Put,
+	Query,
 	Req,
 	UseGuards,
 } from '@nestjs/common';
@@ -24,6 +25,18 @@ import { PermissionsService } from './permissions.service';
 import { ReplaceRolePermissionsDto } from './dto/replace-role-permissions.dto';
 import { AuditLogService } from '../../observability/audit-log.service';
 import { RequestWithUser } from '../../types/requests.type';
+import { ParsePaginationPipe } from '@modules/shared/base/pipes/parse-pagination.pipe';
+
+const offsetPaginationPipe = new ParsePaginationPipe({
+	defaultValue: 0,
+	minimum: 0,
+	maximum: 1_000_000,
+});
+const limitPaginationPipe = new ParsePaginationPipe({
+	defaultValue: 100,
+	minimum: 1,
+	maximum: 100,
+});
 
 @Controller('permissions')
 @ApiTags('permissions')
@@ -39,7 +52,13 @@ export class PermissionsController {
 
 	@Get()
 	@ApiOperation({ summary: 'List available permissions (Admin only)' })
-	list() {
+	list(@Query('offset') offset?: string, @Query('limit') limit?: string) {
+		if (offset !== undefined || limit !== undefined) {
+			return this.permissions.listPaginated(
+				offsetPaginationPipe.transform(offset),
+				limitPaginationPipe.transform(limit),
+			);
+		}
 		return this.permissions.list();
 	}
 
@@ -47,7 +66,13 @@ export class PermissionsController {
 	@ApiOperation({
 		summary: 'List roles and their assigned permissions (Admin only)',
 	})
-	listRoles() {
+	listRoles(@Query('offset') offset?: string, @Query('limit') limit?: string) {
+		if (offset !== undefined || limit !== undefined) {
+			return this.permissions.listRolesPaginated(
+				offsetPaginationPipe.transform(offset),
+				limitPaginationPipe.transform(limit),
+			);
+		}
 		return this.permissions.listRoles();
 	}
 

@@ -11,11 +11,18 @@ import {
 	ParseUUIDPipe,
 	UseGuards,
 	Req,
+	Query,
 } from '@nestjs/common';
 import { UserRolesService } from './user-roles.service';
 import { CreateUserRoleDto } from './dto/create-user-role.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
-import { ApiBearerAuth, ApiParam, ApiTags, ApiBody, ApiConflictResponse } from '@nestjs/swagger';
+import {
+	ApiBearerAuth,
+	ApiParam,
+	ApiTags,
+	ApiBody,
+	ApiConflictResponse,
+} from '@nestjs/swagger';
 import { JwtAccessTokenGuard } from '@modules/auth/guards/jwt-access-token.guard';
 import { RolesGuard } from '@modules/auth/guards/roles.guard';
 import { Roles } from 'src/decorators/roles.decorator';
@@ -24,6 +31,18 @@ import { ApiSuccessMessage } from 'src/decorators/api-success-message.decorator'
 import { RequestWithUser } from 'src/types/requests.type';
 import { AuditLogService } from '../../observability/audit-log.service';
 import { DataSource } from 'typeorm';
+import { ParsePaginationPipe } from '@modules/shared/base/pipes/parse-pagination.pipe';
+
+const offsetPaginationPipe = new ParsePaginationPipe({
+	defaultValue: 0,
+	minimum: 0,
+	maximum: 1_000_000,
+});
+const limitPaginationPipe = new ParsePaginationPipe({
+	defaultValue: 100,
+	minimum: 1,
+	maximum: 100,
+});
 
 @Controller('user-roles')
 @ApiTags('user-roles')
@@ -82,7 +101,14 @@ export class UserRolesController {
 	}
 
 	@Get()
-	findAll() {
+	findAll(@Query('offset') offset?: string, @Query('limit') limit?: string) {
+		if (offset !== undefined || limit !== undefined) {
+			return this.userRolesService.findAll({
+				skip: offsetPaginationPipe.transform(offset),
+				take: limitPaginationPipe.transform(limit),
+				order: { name: 'ASC' },
+			});
+		}
 		return this.userRolesService.findAll();
 	}
 

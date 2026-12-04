@@ -5,7 +5,7 @@ import { Permission } from './entities/permission.entity';
 import { UserRole } from '../user-roles/entities/user-role.entity';
 import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
 import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.builder';
-import { instanceToPlain } from 'class-transformer';
+import { FindAllResponse } from 'src/types/common.type';
 
 const PERMISSIONS_CACHE_NAMESPACE = 'permissions';
 const PERMISSIONS_CACHE_TTL_MS = 60_000;
@@ -36,6 +36,31 @@ export class PermissionsService {
 		);
 	}
 
+	listPaginated(
+		offset: number,
+		limit: number,
+	): Promise<FindAllResponse<Permission>> {
+		const load = async (): Promise<FindAllResponse<Permission>> => {
+			const [items, count] = await this.permissions.findAndCount({
+				skip: offset,
+				take: limit,
+				order: { code: 'ASC' },
+			});
+			return { items, count };
+		};
+		if (!this.cache) return load();
+		return this.cache.getOrSet(
+			PERMISSIONS_CACHE_NAMESPACE,
+			AppCacheKeyBuilder.build({
+				route: '/permissions',
+				query: { offset, limit },
+			}),
+			PERMISSIONS_CACHE_TTL_MS,
+			load,
+			(value) => value,
+		);
+	}
+
 	listRoles() {
 		if (!this.cache) {
 			return this.roles.find({ order: { name: 'ASC' } });
@@ -49,6 +74,31 @@ export class PermissionsService {
 			PERMISSIONS_CACHE_TTL_MS,
 			() => this.roles.find({ order: { name: 'ASC' } }),
 			(val) => val,
+		);
+	}
+
+	listRolesPaginated(
+		offset: number,
+		limit: number,
+	): Promise<FindAllResponse<UserRole>> {
+		const load = async (): Promise<FindAllResponse<UserRole>> => {
+			const [items, count] = await this.roles.findAndCount({
+				skip: offset,
+				take: limit,
+				order: { name: 'ASC' },
+			});
+			return { items, count };
+		};
+		if (!this.cache) return load();
+		return this.cache.getOrSet(
+			PERMISSIONS_CACHE_NAMESPACE,
+			AppCacheKeyBuilder.build({
+				route: '/permissions/roles',
+				query: { offset, limit },
+			}),
+			PERMISSIONS_CACHE_TTL_MS,
+			load,
+			(value) => value,
 		);
 	}
 
