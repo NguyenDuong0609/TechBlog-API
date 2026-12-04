@@ -5,6 +5,7 @@
 	"testRegex": ".e2e-spec.ts$",
 	"moduleNameMapper": {
 		"^src/(.*)$": "<rootDir>/src/$1",
+		"^@common/(.*)$": "<rootDir>/src/common/$1",
 		"^@modules/(.*)$": "<rootDir>/src/modules/$1",
 		"^@configs/(.*)$": "<rootDir>/src/configs/$1",
 		"^@config/(.*)$": "<rootDir>/src/configs/$1",
@@ -12,7 +13,7 @@
 		"^@test-utils$": "<rootDir>/src/test-utils"
 	},
 	"transform": {
-		"^.+\\.(t|j)s$": "ts-jest"
+		"^.+\\.(t|j)s$": ["ts-jest", { "isolatedModules": true }]
 	},
 	"testPathIgnorePatterns": ["/node_modules/", "<rootDir>/dist/"],
 	"modulePathIgnorePatterns": ["<rootDir>/dist/"],
