@@ -28,10 +28,16 @@ export function configSwagger(
 			},
 			'token',
 		)
-		.addTag('posts', 'Blog posts management, publishing lifecycle, and full-text search')
+		.addTag(
+			'posts',
+			'Blog posts management, publishing lifecycle, and full-text search',
+		)
 		.addTag('categories', 'Blog categories management and subscription')
 		.addTag('tags', 'Blog tags management and auto-slug generation')
-		.addTag('Comments', 'Hierarchical comment tree with closure table and moderation')
+		.addTag(
+			'Comments',
+			'Hierarchical comment tree with closure table and moderation',
+		)
 		.addTag('notifications', 'In-app and realtime user notifications')
 		.addTag('chat', '1-on-1 realtime messaging and conversation history')
 		.addTag('series', 'Curated multi-part article series and ordering')
@@ -40,16 +46,44 @@ export function configSwagger(
 		.addTag('dashboard', 'Admin analytics and author publication statistics')
 		.addTag('settings', 'System runtime configurations and settings')
 		.addTag('users', 'User management, RBAC role updates, and account status')
+		.addTag(
+			'Admin Posts',
+			'Admin post moderation, publishing lifecycle, and scheduling',
+		)
+		.addTag(
+			'Admin Users',
+			'Admin user management, roles, status, and student cards',
+		)
+		.addTag('Admin Categories', 'Admin category management')
+		.addTag('Admin Tags', 'Admin tag management')
+		.addTag('Admin Topics', 'Admin topic management')
+		.addTag('Admin Comments', 'Admin comment moderation (hide/unhide)')
+		.addTag('Admin Settings', 'Admin system settings management')
+		.addTag('audit', 'Admin audit log exploration')
+		.addTag('queues', 'Admin queue monitoring')
+		.addTag('user-roles', 'Admin user role management')
+		.addTag('permissions', 'Admin permission management')
+		.addTag('content sources', 'Admin external content source management')
 		.build();
 	const document = SwaggerModule.createDocument(app, config);
+
+	// setGlobalPrefix('api/v1') is not reflected in the generated document —
+	// prepend it so the spec matches the real routes (health/metrics excluded
+	// from the global prefix stay unprefixed).
+	const UNPREFIXED_PATHS = new Set(['/health', '/metrics']);
+	const prefixedPaths: typeof document.paths = {};
+	for (const [path, pathItem] of Object.entries(document.paths)) {
+		const isUnprefixed =
+			UNPREFIXED_PATHS.has(path) || path.startsWith('/health/');
+		prefixedPaths[isUnprefixed ? path : `/api/v1${path}`] = pathItem;
+	}
+	document.paths = prefixedPaths;
 
 	const http_adapter = app.getHttpAdapter();
 	const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
 		const [scheme, encoded] = (req.headers.authorization || '').split(' ');
 		const decoded =
-			scheme === 'Basic'
-				? Buffer.from(encoded || '', 'base64').toString()
-				: '';
+			scheme === 'Basic' ? Buffer.from(encoded || '', 'base64').toString() : '';
 		const separator = decoded.indexOf(':');
 		if (
 			separator < 1 ||
@@ -64,7 +98,18 @@ export function configSwagger(
 	};
 
 	http_adapter.use('/api-docs', authMiddleware);
-	http_adapter.use('/api', authMiddleware);
+	// Swagger UI is served at /api, but versioned API routes also live under
+	// /api/v<n> — let those through to the Nest router.
+	http_adapter.use(
+		'/api',
+		(req: Request, res: Response, next: NextFunction) => {
+			if (/^\/api\/v\d+(\/|$|\?)/.test(req.originalUrl)) {
+				next();
+				return;
+			}
+			authMiddleware(req, res, next);
+		},
+	);
 
 	const swaggerSetupOptions = {
 		swaggerOptions: { persistAuthorization: true },

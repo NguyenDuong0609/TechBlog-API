@@ -146,12 +146,325 @@ function requestBody(operation, path) {
 	};
 }
 
-const folders = new Map();
+const ADMIN_SUBFOLDERS = {
+	posts: 'Posts',
+	users: 'Users',
+	categories: 'Categories',
+	tags: 'Tags',
+	topics: 'Topics',
+	comments: 'Comments',
+	settings: 'Settings',
+	audit: 'Audit Logs',
+	queues: 'Queues',
+	'user-roles': 'User Roles',
+	permissions: 'Permissions',
+	'content-sources': 'Content Sources',
+	manifest: 'Manifest & Dashboard',
+};
+
+const AUTH_SUBFOLDERS = {
+	'2fa': 'Two-Factor (2FA)',
+	'password-reset': 'Password Reset',
+	'email-verification': 'Email Verification',
+	google: 'Google OAuth',
+	'csrf-token': 'CSRF & Session',
+	refresh: 'Session',
+	logout: 'Session',
+	'sign-in': 'Sign In & Sign Up',
+	'sign-up': 'Sign In & Sign Up',
+};
+
+const POSTS_SUBFOLDERS = {
+	my: 'My Posts',
+	search: 'Search',
+	sitemap: 'SEO & Sitemap',
+	'sitemap.xml': 'SEO & Sitemap',
+	preview: 'Preview',
+	'{slug}': 'By Slug / ID',
+	'{id}': 'By Slug / ID',
+};
+
+const COMMENTS_SUBFOLDERS = {
+	posts: 'By Post',
+	'{commentId}': 'By Comment ID',
+	'{id}': 'Manage',
+};
+
+const SERIES_SUBFOLDERS = {
+	my: 'My Series',
+	'{slug}': 'By Slug / ID',
+	'{id}': 'By Slug / ID',
+};
+
+const NOTIFICATIONS_SUBFOLDERS = {
+	preferences: 'Preferences',
+	unsubscribe: 'Unsubscribe (Email)',
+	'{id}': 'By ID',
+	'unread-count': 'Inbox',
+	'read-all': 'Inbox',
+};
+
+const USERS_SUBFOLDERS = {
+	me: 'Profile (Me)',
+	'{id}': 'By ID',
+};
+
+const MEDIA_SUBFOLDERS = {
+	upload: 'Upload',
+	'{id}': 'By ID',
+};
+
+function titleCase(segment) {
+	const cleaned = String(segment || '')
+		.replace(/[{}]/g, '')
+		.replace(/[-_]/g, ' ')
+		.trim();
+	if (!cleaned) return 'Endpoints';
+	return cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function pickSub(map, segment, fallback) {
+	if (segment === undefined) return fallback;
+	if (map[segment]) return map[segment];
+	if (segment === '{id}') return 'By ID';
+	if (segment.startsWith('{')) return `By ${titleCase(segment)}`;
+	return titleCase(segment);
+}
+
+const AUTHOR_POST_SUBS = {
+	my: 'My Posts',
+	'{id}/submit': 'Workflow',
+	'{id}/archive': 'Workflow',
+	'{id}/restore': 'Workflow',
+	'{id}/preview': 'Preview',
+	'{id}/preview-token': 'Preview',
+	'{id}/revisions': 'Revisions',
+	'{id}/revisions/{version}/restore': 'Revisions',
+	'{id}/moderation-logs': 'Moderation Logs',
+};
+
+const SERIES_AUTHOR_SUBS = {
+	my: 'My Series',
+	'{id}/posts': 'Manage',
+	'{id}/posts/{postId}': 'Manage',
+	'{id}/posts/reorder': 'Manage',
+	'{id}/reorder': 'Manage',
+};
+
+const SOCIAL_SUBS = {
+	'categories/{id}/follow': 'Follows & Subscriptions',
+	'categories/{id}/subscribe': 'Follows & Subscriptions',
+	'categories/{id}/is-following': 'Follows & Subscriptions',
+	'categories/{id}/is-subscribed': 'Follows & Subscriptions',
+	'users/{id}/follow': 'Follows & Subscriptions',
+	'users/{id}/is-following': 'Follows & Subscriptions',
+	'users/{id}/followers': 'Follows & Subscriptions',
+	'users/me/following': 'Follows & Subscriptions',
+	'users/me/followed-categories': 'Follows & Subscriptions',
+	'{id}/reactions': 'Reactions',
+	'{id}/reactions/me': 'Reactions',
+};
+
+const CLIENT_WRITE_COMMENTS = new Set(['post', 'patch', 'delete']);
+const PUBLIC_POST_GETS = new Set(['', 'search', 'sitemap.xml', 'preview']);
+
+function postsFolder(method, segments) {
+	const [, second, third, fourth, fifth] = segments;
+	const subKey = [second, third, fourth, fifth].filter(Boolean).join('/');
+	const isRead = method === 'get';
+
+	if (isRead && PUBLIC_POST_GETS.has(second ?? '')) {
+		if (second === undefined) return ['Public', 'Blog', 'Posts', 'Feed'];
+		if (second === 'search') return ['Public', 'Blog', 'Posts', 'Search'];
+		if (second === 'sitemap.xml')
+			return ['Public', 'Blog', 'Posts', 'SEO & Sitemap'];
+		return ['Public', 'Blog', 'Posts', 'Preview'];
+	}
+	if (second === 'my') return ['Author', 'Posts', 'My Posts'];
+	if (second === '{slug}') return ['Public', 'Blog', 'Posts', 'By Slug / ID'];
+	if (second === '{id}' && third === 'reactions' && fourth === 'count') {
+		return ['Public', 'Blog', 'Posts', 'Engagement (Public)'];
+	}
+	if (second === '{id}' && third === 'reactions') {
+		return ['Client (User)', 'Social', 'Reactions'];
+	}
+	if (isRead && second === '{id}' && !third) {
+		return ['Author', 'Posts', 'By ID'];
+	}
+	if (!isRead || second === '{id}') {
+		const sub = AUTHOR_POST_SUBS[subKey] ?? 'Create & Edit';
+		return ['Author', 'Posts', sub];
+	}
+	return ['Author', 'Posts', pickSub(POSTS_SUBFOLDERS, second, 'All')];
+}
+
+function seriesFolder(method, segments) {
+	const [, second, third, fourth] = segments;
+	const subKey = [second, third, fourth].filter(Boolean).join('/');
+	const isRead = method === 'get';
+	if (isRead && (second === undefined || second === '{slug}')) {
+		return second === undefined
+			? ['Public', 'Blog', 'Series', 'List']
+			: ['Public', 'Blog', 'Series', 'By Slug / ID'];
+	}
+	if (isRead && second === 'my') return ['Author', 'Series', 'My Series'];
+	if (!isRead || second === 'my' || second === '{id}') {
+		const sub = SERIES_AUTHOR_SUBS[subKey] ?? 'Manage';
+		return ['Author', 'Series', sub];
+	}
+	return ['Author', 'Series', pickSub(SERIES_SUBFOLDERS, second, 'All')];
+}
+
+function folderNamesFor(segments, method = 'get', path = '') {
+	const [first, second, third] = segments;
+	if (!first) return ['System', 'Root'];
+	const isRead = method === 'get';
+
+	switch (first) {
+		// ── Admin audience ──────────────────────────────────────────
+		case 'admin':
+			return ['Admin', pickSub(ADMIN_SUBFOLDERS, second, 'Overview')];
+		case 'audit':
+			return ['Admin', 'Audit Logs'];
+		case 'queues':
+			return ['Admin', 'Queues'];
+		case 'users':
+			if (SOCIAL_SUBS[`${first}/${second}/${third}`]) {
+				return ['Client (User)', 'Social', 'Follows & Subscriptions'];
+			}
+			if (method === 'delete') return ['Admin', 'Users', 'By ID'];
+			return [
+				'Client (User)',
+				'Users & Profile',
+				pickSub(USERS_SUBFOLDERS, second, 'Endpoints'),
+			];
+
+		// ── Auth & account ──────────────────────────────────────────
+		case 'auth':
+			return ['Auth & Account', pickSub(AUTH_SUBFOLDERS, second, 'Session')];
+
+		// ── Posts: public reads vs author writes ────────────────────
+		case 'posts':
+			return postsFolder(method, segments);
+
+		// ── Comments: public reads vs user writes ───────────────────
+		case 'comments':
+			if (isRead) return ['Public', 'Blog', 'Comments', 'Read'];
+			return ['Client (User)', 'Social', 'Comments'];
+
+		// ── Taxonomy ────────────────────────────────────────────────
+		case 'categories':
+			if (isRead && !SOCIAL_SUBS[`${first}/${second}/${third}`]) {
+				return ['Public', 'Blog', 'Categories & Tags', 'Categories'];
+			}
+			return ['Client (User)', 'Social', 'Follows & Subscriptions'];
+		case 'tags':
+			if (isRead) return ['Public', 'Blog', 'Categories & Tags', 'Tags'];
+			return ['Author', 'Taxonomy', 'Tags'];
+
+		// ── Series ──────────────────────────────────────────────────
+		case 'series':
+			return seriesFolder(method, segments);
+
+		// ── Notifications / Chat / Media → client app ───────────────
+		case 'notifications':
+			return [
+				'Client (User)',
+				'Notifications',
+				pickSub(NOTIFICATIONS_SUBFOLDERS, second, 'Inbox'),
+			];
+		case 'chat':
+			return ['Client (User)', 'Chat', 'Conversations'];
+		case 'media':
+			return ['Client (User)', 'Media', pickSub(MEDIA_SUBFOLDERS, second, 'Files')];
+
+		// ── Author dashboard ────────────────────────────────────────
+		case 'dashboard':
+			return ['Author', 'Dashboard', pickSub({}, second, 'Stats')];
+
+		// ── Public misc ─────────────────────────────────────────────
+		case 'authors':
+			return ['Public', 'Blog', 'Authors', 'Profiles'];
+		case 'settings':
+			return isRead
+				? ['Public', 'Settings', pickSub({}, second, 'Public')]
+				: ['Admin', 'Settings'];
+
+		// ── Feature-flag modules ────────────────────────────────────
+		case 'topics':
+		case 'collections':
+		case 'flash-cards':
+		case 'flash-cards-state':
+		case 'checkin':
+			return ['Features', titleCase(first), pickSub({}, second, 'All')];
+
+		// ── System ──────────────────────────────────────────────────
+		case 'health':
+		case 'metrics':
+			return ['System', titleCase(first)];
+
+		default:
+			return ['Client (User)', titleCase(first), pickSub({}, second, 'All')];
+	}
+}
+
+const FOLDER_ORDER = [
+	'Public',
+	'Client (User)',
+	'Author',
+	'Admin',
+	'Auth & Account',
+	'Features',
+	'System',
+];
+
+const topLevelItems = [];
+const folderIndex = new Map();
+
+function ensureFolder(parts) {
+	let siblings = topLevelItems;
+	let key = '';
+	for (const name of parts) {
+		key = key ? `${key}>${name}` : name;
+		let node = folderIndex.get(key);
+		if (!node) {
+			node = { name, item: [] };
+			folderIndex.set(key, node);
+			siblings.push(node);
+		}
+		siblings = node.item;
+	}
+	return siblings;
+}
+
+function sortFolders(items) {
+	items.sort((a, b) => {
+		const ai = FOLDER_ORDER.indexOf(a.name);
+		const bi = FOLDER_ORDER.indexOf(b.name);
+		const ar = ai === -1 ? FOLDER_ORDER.length : ai;
+		const br = bi === -1 ? FOLDER_ORDER.length : bi;
+		if (ar !== br) return ar - br;
+		return a.name.localeCompare(b.name);
+	});
+	for (const item of items) {
+		if (Array.isArray(item.item) && item.item.length) sortFolders(item.item);
+	}
+	return items;
+}
+
+function countRequests(items) {
+	return items.reduce(
+		(sum, item) =>
+			sum + (Array.isArray(item.item) ? countRequests(item.item) : 1),
+		0,
+	);
+}
+
 const pathVariables = new Set();
 const globalVariables = [
 	{
 		key: 'base_url',
-		value: process.env.POSTMAN_BASE_URL || 'http://localhost:3317',
+		value: process.env.POSTMAN_BASE_URL || 'http://localhost:3000',
 		type: 'string',
 	},
 	{
@@ -196,6 +509,7 @@ function resourceVariable(path, parameter) {
 
 function requiresAdmin(path, method) {
 	return (
+		path.startsWith('/admin/') ||
 		path.startsWith('/audit/') ||
 		path.startsWith('/permissions') ||
 		path.startsWith('/user-roles') ||
@@ -238,11 +552,15 @@ function skipReason(path) {
 	return '';
 }
 
-for (const [path, pathItem] of Object.entries(document.paths || {})) {
-	const folderName = path.split('/').filter(Boolean)[0] || 'Application';
-	if (!folders.has(folderName)) {
-		folders.set(folderName, { name: folderName, item: [] });
-	}
+for (const [fullPath, pathItem] of Object.entries(document.paths || {})) {
+	const segments = fullPath.split('/').filter(Boolean);
+	const isVersioned = segments[0] === 'api' && /^v\d+$/.test(segments[1] || '');
+	const folderSegments = isVersioned ? segments.slice(2) : segments;
+	const folderName = folderSegments[0] || 'Application';
+	// `path` is normalized (version prefix stripped) for all route logic;
+	// `urlPath` keeps the real path for request URLs.
+	const path = `/${folderSegments.join('/')}`;
+	const urlPath = isVersioned ? fullPath : path;
 
 	for (const [method, operation] of Object.entries(pathItem)) {
 		if (
@@ -252,6 +570,9 @@ for (const [path, pathItem] of Object.entries(document.paths || {})) {
 		) {
 			continue;
 		}
+		const targetItems = ensureFolder(
+			folderNamesFor(folderSegments, method, path),
+		);
 		const parameters = [
 			...(pathItem.parameters || []),
 			...(operation.parameters || []),
@@ -273,7 +594,7 @@ for (const [path, pathItem] of Object.entries(document.paths || {})) {
 				),
 				description: parameter.description,
 			}));
-		const renderedPath = path.replace(/\{([^}]+)\}/g, (_, name) => {
+		const renderedPath = urlPath.replace(/\{([^}]+)\}/g, (_, name) => {
 			const variable = resourceVariable(path, name);
 			pathVariables.add(variable);
 			return `{{${variable}}}`;
@@ -417,7 +738,7 @@ for (const [path, pathItem] of Object.entries(document.paths || {})) {
 			'})();',
 		];
 
-		folders.get(folderName).item.push({
+		targetItems.push({
 			name: operation.summary || `${method.toUpperCase()} ${path}`,
 			request,
 			response: [],
@@ -481,9 +802,7 @@ const collection = {
 		bearer: [{ key: 'token', value: '{{access_token}}', type: 'string' }],
 	},
 	variable: globalVariables,
-	item: [...folders.values()].sort((left, right) =>
-		left.name === 'auth' ? -1 : right.name === 'auth' ? 1 : 0,
-	),
+	item: sortFolders(topLevelItems),
 };
 
 await writeFile(outputPath, `${JSON.stringify(collection, null, 2)}\n`);
@@ -502,5 +821,5 @@ const environment = {
 };
 await writeFile(environmentPath, `${JSON.stringify(environment, null, 2)}\n`);
 console.log(
-	`Wrote ${outputPath} and ${environmentPath} with ${collection.item.reduce((sum, folder) => sum + folder.item.length, 0)} operations.`,
+	`Wrote ${outputPath} and ${environmentPath} with ${countRequests(collection.item)} operations.`,
 );

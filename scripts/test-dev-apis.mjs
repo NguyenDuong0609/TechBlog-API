@@ -53,7 +53,7 @@ async function run() {
 	console.log('--- Starting Dev API Verification ---');
 
 	// 1. App & Health & Metrics
-	let res = await request('GET', '/');
+	let res = await request('GET', '/api/v1/');
 	record('App Hello', 'GET', '/', res.status, 200, res.data);
 
 	res = await request('GET', '/health');
@@ -68,11 +68,11 @@ async function run() {
 	res = await request('GET', '/metrics');
 	record('Metrics Render', 'GET', '/metrics', res.status, 200, res.data);
 
-	res = await request('GET', '/auth/csrf-token');
+	res = await request('GET', '/api/v1/auth/csrf-token');
 	record('Auth CSRF Token', 'GET', '/auth/csrf-token', res.status, 200, res.data);
 
 	// 2. Auth - Admin Sign In
-	res = await request('POST', '/auth/sign-in', {
+	res = await request('POST', '/api/v1/auth/sign-in', {
 		body: { email: 'admin@example.test', password: 'AdminPass123!@#' },
 	});
 	record('Admin Sign In', 'POST', '/auth/sign-in', res.status, [200, 201], res.data);
@@ -81,7 +81,7 @@ async function run() {
 
 	// 3. Auth - Regular User Sign Up & Sign In
 	const testEmail = `devuser_${Date.now()}@example.test`;
-	res = await request('POST', '/auth/sign-up', {
+	res = await request('POST', '/api/v1/auth/sign-up', {
 		body: {
 			first_name: 'Test',
 			last_name: 'DevUser',
@@ -94,7 +94,7 @@ async function run() {
 	let userRefreshToken = res.data?.data?.refresh_token || res.data?.refresh_token;
 
 	if (!userToken) {
-		res = await request('POST', '/auth/sign-in', {
+		res = await request('POST', '/api/v1/auth/sign-in', {
 			body: { email: testEmail, password: 'ExamplePass123!' },
 		});
 		record('User Sign In', 'POST', '/auth/sign-in', res.status, [200, 201], res.data);
@@ -103,12 +103,12 @@ async function run() {
 	}
 
 	// 4. Queues (Admin only or bearer auth)
-	res = await request('GET', '/queues/email-queue/status', { token: adminToken });
+	res = await request('GET', '/api/v1/admin/queues/email-queue/status', { token: adminToken });
 	record('Queue Status (admin)', 'GET', '/queues/email-queue/status', res.status, 200, res.data);
 
 	// 5. User Roles (Admin)
 	const newRoleName = `Role_${Date.now()}`;
-	res = await request('POST', '/user-roles', {
+	res = await request('POST', '/api/v1/admin/user-roles', {
 		token: adminToken,
 		body: {
 			name: 'TeamLeader', // Try sample data from Swagger
@@ -118,17 +118,17 @@ async function run() {
 	// Note: TeamLeader might already exist or create successfully
 	record('Create User Role', 'POST', '/user-roles', res.status, [201, 409], res.data);
 
-	res = await request('GET', '/user-roles', { token: adminToken });
+	res = await request('GET', '/api/v1/admin/user-roles', { token: adminToken });
 	record('List User Roles', 'GET', '/user-roles', res.status, 200, res.data);
 	const rolesList = res.data?.data || res.data || [];
 	const sampleRole = Array.isArray(rolesList) ? rolesList[0] : null;
 	const sampleRoleId = sampleRole?.id;
 
 	if (sampleRoleId) {
-		res = await request('GET', `/user-roles/${sampleRoleId}`, { token: adminToken });
+		res = await request('GET', `/api/v1/admin/user-roles/${sampleRoleId}`, { token: adminToken });
 		record('Get User Role by ID', 'GET', `/user-roles/${sampleRoleId}`, res.status, 200, res.data);
 
-		res = await request('PATCH', `/user-roles/${sampleRoleId}`, {
+		res = await request('PATCH', `/api/v1/admin/user-roles/${sampleRoleId}`, {
 			token: adminToken,
 			body: { description: 'Updated role description from validation' },
 		});
@@ -136,14 +136,14 @@ async function run() {
 	}
 
 	// 6. Permissions (Admin)
-	res = await request('GET', '/permissions', { token: adminToken });
+	res = await request('GET', '/api/v1/admin/permissions', { token: adminToken });
 	record('List Permissions', 'GET', '/permissions', res.status, 200, res.data);
 
-	res = await request('GET', '/permissions/roles', { token: adminToken });
+	res = await request('GET', '/api/v1/admin/permissions/roles', { token: adminToken });
 	record('List Role Permissions', 'GET', '/permissions/roles', res.status, 200, res.data);
 
 	if (sampleRoleId) {
-		res = await request('PUT', `/permissions/roles/${sampleRoleId}`, {
+		res = await request('PUT', `/api/v1/admin/permissions/roles/${sampleRoleId}`, {
 			token: adminToken,
 			body: { codes: ['flash-cards:read', 'flash-cards:create'] },
 		});
@@ -153,7 +153,7 @@ async function run() {
 	// 7. Users CRUD (Admin)
 	const newAdminCreatedEmail = `admin_created_${Date.now()}@example.test`;
 	const newAdminCreatedUsername = `usr_${Date.now().toString().slice(-8)}`;
-	res = await request('POST', '/users', {
+	res = await request('POST', '/api/v1/admin/users', {
 		token: adminToken,
 		body: {
 			first_name: 'Jane',
@@ -177,14 +177,14 @@ async function run() {
 	record('Admin Create User', 'POST', '/users', res.status, 201, res.data);
 	const createdUserId = res.data?.data?.id || res.data?.id;
 
-	res = await request('GET', '/users?offset=0&limit=10', { token: adminToken });
+	res = await request('GET', '/api/v1/admin/users?offset=0&limit=10', { token: adminToken });
 	record('Find All Users', 'GET', '/users?offset=0&limit=10', res.status, 200, res.data);
 
 	if (createdUserId) {
-		res = await request('GET', `/users/${createdUserId}`, { token: adminToken });
+		res = await request('GET', `/api/v1/users/${createdUserId}`, { token: adminToken });
 		record('Find One User', 'GET', `/users/${createdUserId}`, res.status, 200, res.data);
 
-		res = await request('PATCH', `/users/${createdUserId}`, {
+		res = await request('PATCH', `/api/v1/users/${createdUserId}`, {
 			token: adminToken,
 			body: {
 				first_name: 'Janet',
@@ -193,13 +193,13 @@ async function run() {
 		});
 		record('Update User', 'PATCH', `/users/${createdUserId}`, res.status, 200, res.data);
 
-		res = await request('DELETE', `/users/${createdUserId}`, { token: adminToken });
+		res = await request('DELETE', `/api/v1/admin/users/${createdUserId}`, { token: adminToken });
 		record('Delete User', 'DELETE', `/users/${createdUserId}`, res.status, 200, res.data);
 	}
 
 	// 8. Topics (Admin create/update/delete, public read)
 	const topicName = `Topic_${Date.now()}`;
-	res = await request('POST', '/topics', {
+	res = await request('POST', '/api/v1/topics', {
 		token: adminToken,
 		body: {
 			name: topicName,
@@ -209,20 +209,20 @@ async function run() {
 	record('Create Topic', 'POST', '/topics', res.status, 201, res.data);
 	const topicId = res.data?.data?.id || res.data?.id;
 
-	res = await request('GET', '/topics');
+	res = await request('GET', '/api/v1/topics');
 	record('Find All Topics', 'GET', '/topics', res.status, 200, res.data);
 
 	if (topicId) {
-		res = await request('GET', `/topics/${topicId}`);
+		res = await request('GET', `/api/v1/topics/${topicId}`);
 		record('Find One Topic', 'GET', `/topics/${topicId}`, res.status, 200, res.data);
 
-		res = await request('PATCH', `/topics/${topicId}`, {
+		res = await request('PATCH', `/api/v1/topics/${topicId}`, {
 			token: adminToken,
 			body: { description: 'Updated topic description' },
 		});
 		record('Update Topic', 'PATCH', `/topics/${topicId}`, res.status, 200, res.data);
 
-		res = await request('DELETE', `/topics/${topicId}`, { token: adminToken });
+		res = await request('DELETE', `/api/v1/topics/${topicId}`, { token: adminToken });
 		record('Delete Topic (Admin)', 'DELETE', `/topics/${topicId}`, res.status, 200, res.data);
 	}
 
@@ -251,7 +251,7 @@ async function run() {
 		'',
 	].join('\r\n');
 
-	res = await request('POST', '/collections', {
+	res = await request('POST', '/api/v1/collections', {
 		token: userToken,
 		body: colBody,
 		isFormData: true,
@@ -260,14 +260,14 @@ async function run() {
 	record('Create Collection (form-data)', 'POST', '/collections', res.status, 201, res.data);
 	const collectionId = res.data?.data?.id || res.data?.id;
 
-	res = await request('GET', '/collections?offset=0&limit=10', { token: userToken });
+	res = await request('GET', '/api/v1/collections?offset=0&limit=10', { token: userToken });
 	record('Find All Collections', 'GET', '/collections?offset=0&limit=10', res.status, 200, res.data);
 
 	if (collectionId) {
-		res = await request('GET', `/collections/${collectionId}`, { token: userToken });
+		res = await request('GET', `/api/v1/collections/${collectionId}`, { token: userToken });
 		record('Find One Collection', 'GET', `/collections/${collectionId}`, res.status, 200, res.data);
 
-		res = await request('PATCH', `/collections/${collectionId}`, {
+		res = await request('PATCH', `/api/v1/collections/${collectionId}`, {
 			token: userToken,
 			body: {
 				name: 'Updated TOEIC Collection',
@@ -276,7 +276,7 @@ async function run() {
 		});
 		record('Update Collection', 'PATCH', `/collections/${collectionId}`, res.status, 200, res.data);
 
-		res = await request('DELETE', `/collections/${collectionId}`, { token: userToken });
+		res = await request('DELETE', `/api/v1/collections/${collectionId}`, { token: userToken });
 		record('Delete Collection', 'DELETE', `/collections/${collectionId}`, res.status, 200, res.data);
 	}
 
@@ -312,7 +312,7 @@ async function run() {
 		'',
 	].join('\r\n');
 
-	res = await request('POST', '/flash-cards', {
+	res = await request('POST', '/api/v1/flash-cards', {
 		token: userToken,
 		body: fcBody,
 		isFormData: true,
@@ -321,14 +321,14 @@ async function run() {
 	record('Create Flash Card', 'POST', '/flash-cards', res.status, 201, res.data);
 	const flashCardId = res.data?.data?.id || res.data?.id;
 
-	res = await request('GET', '/flash-cards', { token: userToken });
+	res = await request('GET', '/api/v1/flash-cards', { token: userToken });
 	record('Find All Flash Cards', 'GET', '/flash-cards', res.status, 200, res.data);
 
 	if (flashCardId) {
-		res = await request('GET', `/flash-cards/${flashCardId}`, { token: userToken });
+		res = await request('GET', `/api/v1/flash-cards/${flashCardId}`, { token: userToken });
 		record('Find One Flash Card', 'GET', `/flash-cards/${flashCardId}`, res.status, 200, res.data);
 
-		res = await request('PATCH', `/flash-cards/${flashCardId}`, {
+		res = await request('PATCH', `/api/v1/flash-cards/${flashCardId}`, {
 			token: adminToken,
 			body: {
 				vocabulary: 'Serendipity',
@@ -338,13 +338,13 @@ async function run() {
 		});
 		record('Update Flash Card (Admin)', 'PATCH', `/flash-cards/${flashCardId}`, res.status, 200, res.data);
 
-		res = await request('DELETE', `/flash-cards/${flashCardId}`, { token: adminToken });
+		res = await request('DELETE', `/api/v1/flash-cards/${flashCardId}`, { token: adminToken });
 		record('Delete Flash Card (Admin)', 'DELETE', `/flash-cards/${flashCardId}`, res.status, 200, res.data);
 	}
 
 	// 11. Comments (User)
 	const demoPostId = 'postman-demo-post';
-	res = await request('POST', `/comments/posts/${demoPostId}`, {
+	res = await request('POST', `/api/v1/comments/posts/${demoPostId}`, {
 		token: userToken,
 		body: { content: 'This is a great flashcard set! Thanks for sharing.' },
 	});
@@ -352,7 +352,7 @@ async function run() {
 	const commentId = res.data?.data?.id || res.data?.id;
 
 	if (commentId) {
-		res = await request('POST', `/comments/${commentId}/replies`, {
+		res = await request('POST', `/api/v1/comments/${commentId}/replies`, {
 			token: userToken,
 			body: {
 				content: 'I agree with this explanation!',
@@ -361,40 +361,40 @@ async function run() {
 		});
 		record('Create Reply Comment', 'POST', `/comments/${commentId}/replies`, res.status, 201, res.data);
 
-		res = await request('GET', `/comments/posts/${demoPostId}/tree`, { token: userToken });
+		res = await request('GET', `/api/v1/comments/posts/${demoPostId}/tree`, { token: userToken });
 		record('Get Comment Tree', 'GET', `/comments/posts/${demoPostId}/tree`, res.status, 200, res.data);
 
-		res = await request('GET', `/comments/${commentId}/ancestors`, { token: userToken });
+		res = await request('GET', `/api/v1/comments/${commentId}/ancestors`, { token: userToken });
 		record('Get Comment Ancestors', 'GET', `/comments/${commentId}/ancestors`, res.status, 200, res.data);
 
-		res = await request('GET', `/comments/${commentId}/descendants`, { token: userToken });
+		res = await request('GET', `/api/v1/comments/${commentId}/descendants`, { token: userToken });
 		record('Get Comment Descendants', 'GET', `/comments/${commentId}/descendants`, res.status, 200, res.data);
 
-		res = await request('PATCH', `/comments/${commentId}`, {
+		res = await request('PATCH', `/api/v1/comments/${commentId}`, {
 			token: userToken,
 			body: { content: 'Updated comment text content.' },
 		});
 		record('Update Comment', 'PATCH', `/comments/${commentId}`, res.status, 200, res.data);
 
-		res = await request('DELETE', `/comments/${commentId}`, { token: userToken });
+		res = await request('DELETE', `/api/v1/comments/${commentId}`, { token: userToken });
 		record('Delete Comment', 'DELETE', `/comments/${commentId}`, res.status, 200, res.data);
 	}
 
 	// 12. Checkin (User)
-	res = await request('POST', '/checkin', { token: userToken });
+	res = await request('POST', '/api/v1/checkin', { token: userToken });
 	record('Perform Checkin', 'POST', '/checkin', res.status, [200, 201], res.data);
 
-	res = await request('GET', '/checkin/history', { token: userToken });
+	res = await request('GET', '/api/v1/checkin/history', { token: userToken });
 	record('Get Checkin History', 'GET', '/checkin/history', res.status, 200, res.data);
 
-	res = await request('GET', '/checkin/stats', { token: userToken });
+	res = await request('GET', '/api/v1/checkin/stats', { token: userToken });
 	record('Get Checkin Stats', 'GET', '/checkin/stats', res.status, 200, res.data);
 
-	res = await request('GET', '/checkin/status', { token: userToken });
+	res = await request('GET', '/api/v1/checkin/status', { token: userToken });
 	record('Get Checkin Status', 'GET', '/checkin/status', res.status, 200, res.data);
 
 	// 13. Flash Cards State (User / TeamLeader / Admin)
-	res = await request('POST', '/flash-cards-state', {
+	res = await request('POST', '/api/v1/flash-cards-state', {
 		token: userToken,
 		body: {
 			title: 'What is NestJS?',
@@ -405,14 +405,14 @@ async function run() {
 	record('Create Flash Card State (draft)', 'POST', '/flash-cards-state', res.status, 201, res.data);
 	const stateId = res.data?.data?.id || res.data?.id;
 
-	res = await request('GET', '/flash-cards-state?offset=0&limit=10', { token: userToken });
+	res = await request('GET', '/api/v1/flash-cards-state?offset=0&limit=10', { token: userToken });
 	record('Find All Flash Cards State', 'GET', '/flash-cards-state?offset=0&limit=10', res.status, 200, res.data);
 
 	if (stateId) {
-		res = await request('GET', `/flash-cards-state/${stateId}`, { token: userToken });
+		res = await request('GET', `/api/v1/flash-cards-state/${stateId}`, { token: userToken });
 		record('Find One Flash Card State', 'GET', `/flash-cards-state/${stateId}`, res.status, 200, res.data);
 
-		res = await request('PATCH', `/flash-cards-state/${stateId}`, {
+		res = await request('PATCH', `/api/v1/flash-cards-state/${stateId}`, {
 			token: userToken,
 			body: {
 				title: 'What is NestJS framework?',
@@ -420,50 +420,50 @@ async function run() {
 		});
 		record('Update Flash Card State', 'PATCH', `/flash-cards-state/${stateId}`, res.status, 200, res.data);
 
-		res = await request('POST', `/flash-cards-state/${stateId}/submit`, {
+		res = await request('POST', `/api/v1/flash-cards-state/${stateId}/submit`, {
 			token: userToken,
 			body: { comment: 'Completed first draft, ready for review.' },
 		});
 		record('Submit Flash Card State', 'POST', `/flash-cards-state/${stateId}/submit`, res.status, 201, res.data);
 
-		res = await request('POST', `/flash-cards-state/${stateId}/approve`, {
+		res = await request('POST', `/api/v1/flash-cards-state/${stateId}/approve`, {
 			token: adminToken,
 			body: { comment: 'First approval.' },
 		});
 		record('Approve Flash Card State 1 (Admin)', 'POST', `/flash-cards-state/${stateId}/approve`, res.status, 201, res.data);
 
-		res = await request('POST', `/flash-cards-state/${stateId}/approve`, {
+		res = await request('POST', `/api/v1/flash-cards-state/${stateId}/approve`, {
 			token: adminToken,
 			body: { comment: 'Second approval.' },
 		});
 		record('Approve Flash Card State 2 (Admin)', 'POST', `/flash-cards-state/${stateId}/approve`, res.status, 201, res.data);
 
-		res = await request('POST', `/flash-cards-state/${stateId}/publish`, {
+		res = await request('POST', `/api/v1/flash-cards-state/${stateId}/publish`, {
 			token: adminToken,
 			body: { comment: 'Publishing to production.' },
 		});
 		record('Publish Flash Card State (Admin)', 'POST', `/flash-cards-state/${stateId}/publish`, res.status, 201, res.data);
 
-		res = await request('GET', `/flash-cards-state/${stateId}/transitions`, { token: userToken });
+		res = await request('GET', `/api/v1/flash-cards-state/${stateId}/transitions`, { token: userToken });
 		record('Get Flash Card State Transitions', 'GET', `/flash-cards-state/${stateId}/transitions`, res.status, 200, res.data);
 
-		res = await request('GET', `/flash-cards-state/${stateId}/allowed-transitions`, { token: userToken });
+		res = await request('GET', `/api/v1/flash-cards-state/${stateId}/allowed-transitions`, { token: userToken });
 		record('Get Allowed State Transitions', 'GET', `/flash-cards-state/${stateId}/allowed-transitions`, res.status, 200, res.data);
 	}
 
 	// 14. Audit (Admin)
-	res = await request('GET', '/audit/events', { token: adminToken });
+	res = await request('GET', '/api/v1/admin/audit/events', { token: adminToken });
 	record('Audit Events', 'GET', '/audit/events', res.status, 200, res.data);
 
 	const adminUserId = '2fde9d3c-dc8a-40ff-b799-94d45886c9a0';
-	res = await request('GET', `/audit/user?userId=${adminUserId}`, { token: adminToken });
+	res = await request('GET', `/api/v1/admin/audit/user?userId=${adminUserId}`, { token: adminToken });
 	record('Audit User', 'GET', `/audit/user`, res.status, 200, res.data);
 
-	res = await request('GET', `/audit/resource?resource=User&resourceId=${adminUserId}`, { token: adminToken });
+	res = await request('GET', `/api/v1/admin/audit/resource?resource=User&resourceId=${adminUserId}`, { token: adminToken });
 	record('Audit Resource', 'GET', `/audit/resource`, res.status, 200, res.data);
 
 	// 15. 2FA (Two Factor Authentication Flow)
-	res = await request('POST', '/auth/2fa/setup', {
+	res = await request('POST', '/api/v1/auth/2fa/setup', {
 		token: userToken,
 		body: { password: 'ExamplePass123!' },
 	});
@@ -480,7 +480,7 @@ async function run() {
 		});
 		const totpCode = await totp.generate({ secret: twoFactorSecret });
 
-		res = await request('POST', '/auth/2fa/enable', {
+		res = await request('POST', '/api/v1/auth/2fa/enable', {
 			token: userToken,
 			body: { code: totpCode },
 		});
@@ -488,7 +488,7 @@ async function run() {
 
 		// Disable 2FA
 		const disableCode = await totp.generate({ secret: twoFactorSecret });
-		res = await request('POST', '/auth/2fa/disable', {
+		res = await request('POST', '/api/v1/auth/2fa/disable', {
 			token: userToken,
 			body: { password: 'ExamplePass123!', code: disableCode },
 		});
@@ -496,11 +496,11 @@ async function run() {
 	}
 
 	// 16. Auth Refresh & Logout
-	res = await request('POST', '/auth/refresh', { token: userRefreshToken });
+	res = await request('POST', '/api/v1/auth/refresh', { token: userRefreshToken });
 	record('Auth Refresh', 'POST', '/auth/refresh', res.status, [200, 201], res.data);
 	const newRefreshToken = res.data?.data?.refresh_token || res.data?.refresh_token || userRefreshToken;
 
-	res = await request('POST', '/auth/logout', { token: newRefreshToken });
+	res = await request('POST', '/api/v1/auth/logout', { token: newRefreshToken });
 	record('Auth Logout', 'POST', '/auth/logout', res.status, [200, 201], res.data);
 
 	console.log('\n--- Summary ---');

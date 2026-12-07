@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
@@ -33,6 +33,15 @@ async function bootstrap() {
 	await redisIoAdapter.connectToRedis();
 	app.useWebSocketAdapter(redisIoAdapter);
 
+	app.setGlobalPrefix('api/v1', {
+		exclude: [
+			{ path: 'health', method: RequestMethod.ALL },
+			{ path: 'health/(.*)', method: RequestMethod.ALL },
+			{ path: 'metrics', method: RequestMethod.ALL },
+			{ path: 'queues-ui', method: RequestMethod.ALL },
+			{ path: 'queues-ui/(.*)', method: RequestMethod.ALL },
+		],
+	});
 	app.useGlobalPipes(
 		new ValidationPipe({
 			whitelist: true,
