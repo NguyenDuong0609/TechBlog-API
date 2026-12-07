@@ -18,7 +18,7 @@ import { Roles } from '../../decorators/roles.decorator';
 import { ParsePaginationPipe } from '@modules/shared/base/pipes/parse-pagination.pipe';
 
 @ApiTags('Audit')
-@Controller('audit')
+@Controller('admin/audit')
 @ApiBearerAuth('token')
 @UseGuards(JwtAccessTokenGuard, RolesGuard)
 @Roles('Admin')

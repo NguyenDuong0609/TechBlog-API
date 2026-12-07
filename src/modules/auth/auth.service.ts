@@ -5,6 +5,7 @@ import {
 	ConflictException,
 	Injectable,
 	NotFoundException,
+	Optional,
 	UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -14,6 +15,11 @@ import * as bcrypt from 'bcryptjs';
 import { SignUpDto } from './dto/sign-up.dto';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { normalizeEmail } from '../../shared/normalize-email';
+import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
+
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_WINDOW_SECONDS = 15 * 60;
+const LOGIN_LOCK_SECONDS = 15 * 60;
 
 @Injectable()
 export class AuthService {
@@ -21,6 +27,7 @@ export class AuthService {
 		private config_service: ConfigService,
 		private readonly users_service: UsersService,
 		private readonly jwt_service: JwtService,
+		@Optional() private readonly cache?: AppCacheService,
 	) {}
 
 	async signUp(sign_up_dto: SignUpDto) {
@@ -58,18 +65,29 @@ export class AuthService {
 	}
 
 	async getAuthenticatedUser(email: string, password: string): Promise<User> {
+		const normalizedEmail = normalizeEmail(email);
+		const lockKey = `auth:lockout:${normalizedEmail}`;
+		if (this.cache && (await this.cache.getValue(lockKey))) {
+			throw new UnauthorizedException(
+				'Too many failed login attempts. Please try again later.',
+			);
+		}
+
 		let user: User;
 		try {
-			user = await this.users_service.getUserByEmail(normalizeEmail(email));
+			user = await this.users_service.getUserByEmail(normalizedEmail);
 		} catch (error) {
 			if (error instanceof NotFoundException) {
+				await this.recordFailedLogin(normalizedEmail);
 				throw new UnauthorizedException('Wrong credentials');
 			}
 			throw error;
 		}
 		if (!user?.password || !(await bcrypt.compare(password, user.password))) {
+			await this.recordFailedLogin(normalizedEmail);
 			throw new UnauthorizedException('Wrong credentials');
 		}
+		await this.cache?.deleteKey(`auth:fail:${normalizedEmail}`);
 		if (user.isActive === false) {
 			throw new UnauthorizedException('Account has been deactivated or locked');
 		}
@@ -80,6 +98,21 @@ export class AuthService {
 			throw new UnauthorizedException('Email verification is required');
 		}
 		return user;
+	}
+
+	private async recordFailedLogin(email: string): Promise<void> {
+		if (!this.cache) return;
+		const attempts = await this.cache.incrementCounter(
+			`auth:fail:${email}`,
+			LOGIN_WINDOW_SECONDS,
+		);
+		if (attempts >= LOGIN_MAX_ATTEMPTS) {
+			await this.cache.setValue(
+				`auth:lockout:${email}`,
+				String(attempts),
+				LOGIN_LOCK_SECONDS,
+			);
+		}
 	}
 
 	async verifyPassword(userId: string, password: string): Promise<boolean> {

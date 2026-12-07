@@ -106,6 +106,10 @@ export default () => ({
 		accountEmailFlows: process.env.ENABLE_ACCOUNT_EMAIL_FLOWS === 'true',
 		studentCardUploads: process.env.ENABLE_STUDENT_CARD_UPLOADS === 'true',
 	},
+	metrics: {
+		enabled: process.env.ENABLE_METRICS === 'true',
+		allowedIps: process.env.METRICS_ALLOWED_IPS || '',
+	},
 	mail: {
 		host: process.env.SMTP_HOST,
 		port: parseInt(process.env.SMTP_PORT, 10) || 587,

@@ -35,6 +35,7 @@ describe('AuthController throttling', () => {
 			],
 		}).compile();
 		app = module.createNestApplication();
+		app.setGlobalPrefix('api/v1');
 		await app.init();
 	});
 
@@ -50,9 +51,15 @@ describe('AuthController throttling', () => {
 		};
 
 		for (let attempt = 0; attempt < 5; attempt += 1) {
-			await request(server).post('/auth/sign-up').send(payload).expect(201);
+			await request(server)
+				.post('/api/v1/auth/sign-up')
+				.send(payload)
+				.expect(201);
 		}
-		await request(server).post('/auth/sign-up').send(payload).expect(429);
+		await request(server)
+			.post('/api/v1/auth/sign-up')
+			.send(payload)
+			.expect(429);
 		expect(authService.signUp).toHaveBeenCalledTimes(5);
 	});
 });

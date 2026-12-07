@@ -57,6 +57,7 @@ export const validationSchema = Joi.object({
 	ENABLE_COMMENTS: Joi.boolean().default(false),
 	ENABLE_FLASH_CARD_STATES: Joi.boolean().default(false),
 	ENABLE_METRICS: Joi.boolean().default(false),
+	METRICS_ALLOWED_IPS: Joi.string().allow('').optional(),
 	ENABLE_TWO_FACTOR: Joi.boolean().default(false),
 	TWO_FACTOR_ENCRYPTION_KEY: Joi.string()
 		.pattern(/^[a-fA-F0-9]{64}$/)
@@ -66,7 +67,11 @@ export const validationSchema = Joi.object({
 			otherwise: Joi.string().allow('').optional(),
 		}),
 	AUDIT_RETENTION_DAYS: Joi.number().integer().min(0).max(36500).default(0),
-	NOTIFICATION_RETENTION_DAYS: Joi.number().integer().min(0).max(36500).default(30),
+	NOTIFICATION_RETENTION_DAYS: Joi.number()
+		.integer()
+		.min(0)
+		.max(36500)
+		.default(30),
 	MEDIA_UPLOAD_THROTTLE_LIMIT: Joi.number().integer().min(1).default(10),
 	MEDIA_UPLOAD_THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(60000),
 	POST_SUBMIT_THROTTLE_LIMIT: Joi.number().integer().min(1).default(5),
@@ -157,6 +162,8 @@ export const validationSchema = Joi.object({
 			then: Joi.required(),
 			otherwise: Joi.string().allow('').optional(),
 		}),
+	GOOGLE_CUSTOM_SEARCH_API_KEY: Joi.string().allow('').optional(),
+	GOOGLE_CUSTOM_SEARCH_ENGINE_ID: Joi.string().allow('').optional(),
 
 	// JWT
 	JWT_ACCESS_TOKEN_SECRET: Joi.string().min(32).required(),
@@ -204,6 +211,8 @@ export const validationSchema = Joi.object({
 	)
 	.with('AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY')
 	.with('AWS_SECRET_ACCESS_KEY', 'AWS_ACCESS_KEY_ID')
+	.with('GOOGLE_CUSTOM_SEARCH_API_KEY', 'GOOGLE_CUSTOM_SEARCH_ENGINE_ID')
+	.with('GOOGLE_CUSTOM_SEARCH_ENGINE_ID', 'GOOGLE_CUSTOM_SEARCH_API_KEY')
 	.with('SMTP_USER', 'SMTP_PASSWORD')
 	.with('SMTP_PASSWORD', 'SMTP_USER')
 	.when(Joi.object({ REQUIRE_VERIFIED_EMAIL: Joi.valid(true) }).unknown(), {
