@@ -24,7 +24,7 @@ sequenceDiagram
     participant S3
     participant Database
 
-    Client->>MediaController: POST /media/upload (file)
+    Client->>MediaController: POST /api/v1/media/upload (file)
     MediaController->>MediaController: Validate file
     MediaController->>MediaService: upload(file, userId)
     MediaService->>MediaService: Generate S3 key
@@ -96,7 +96,7 @@ export enum MediaFileStatus {
 
 ## Endpoints
 
-### POST /media/upload
+### POST /api/v1/media/upload
 
 Upload file multipart.
 
@@ -140,7 +140,7 @@ Upload file multipart.
 
 **Auth:** User (jwt-access-token)
 
-### GET /media/:id
+### GET /api/v1/media/:id
 
 Lấy metadata file.
 
@@ -166,7 +166,7 @@ Lấy metadata file.
 
 **Auth:** Owner or Admin
 
-### GET /media/:id/download
+### GET /api/v1/media/:id/download
 
 Lấy presigned download URL.
 
@@ -188,7 +188,7 @@ Lấy presigned download URL.
 
 **Auth:** Owner or Admin
 
-### DELETE /media/:id
+### DELETE /api/v1/media/:id
 
 Xóa file.
 

@@ -25,7 +25,7 @@ sequenceDiagram
     participant JWT
     participant Database
     
-    Client->>AuthController: POST /auth/sign-in
+    Client->>AuthController: POST /api/v1/auth/sign-in
     AuthController->>AuthService: signIn(email, password)
     AuthService->>UsersService: findByEmail(email)
     UsersService->>Database: SELECT * FROM users
@@ -42,7 +42,7 @@ sequenceDiagram
 
 ## Endpoints
 
-### POST /auth/sign-up
+### POST /api/v1/auth/sign-up
 
 Đăng ký người dùng mới.
 
@@ -88,7 +88,7 @@ sequenceDiagram
 - `409 Conflict` - Email đã tồn tại
 - `422 Unprocessable Entity` - Validation failed
 
-### POST /auth/sign-in
+### POST /api/v1/auth/sign-in
 
 Đăng nhập với email/password.
 
@@ -114,7 +114,7 @@ sequenceDiagram
 **Errors:**
 - `401 Unauthorized` - Credentials không hợp lệ
 
-### POST /auth/refresh
+### POST /api/v1/auth/refresh
 
 Làm mới access token bằng refresh token.
 
@@ -139,7 +139,7 @@ Làm mới access token bằng refresh token.
 **Errors:**
 - `401 Unauthorized` - Refresh token không hợp lệ hoặc hết hạn
 
-### POST /auth/logout
+### POST /api/v1/auth/logout
 
 Đăng xuất và thu hồi refresh token.
 
@@ -158,7 +158,7 @@ Làm mới access token bằng refresh token.
 }
 ```
 
-### GET /auth/csrf-token
+### GET /api/v1/auth/csrf-token
 
 Lấy CSRF token cho cookie-based auth.
 
@@ -175,7 +175,7 @@ Lấy CSRF token cho cookie-based auth.
 **Cookies:**
 - `csrf_token` được set
 
-### GET /auth/google
+### GET /api/v1/auth/google
 
 Bắt đầu OAuth flow với Google.
 
@@ -184,7 +184,7 @@ Bắt đầu OAuth flow với Google.
 
 **Response:** Redirect đến Google OAuth consent screen
 
-### GET /auth/google/callback
+### GET /api/v1/auth/google/callback
 
 Xử lý OAuth callback từ Google.
 
@@ -198,7 +198,7 @@ Xử lý OAuth callback từ Google.
 {FRONTEND_URL}/auth/callback?access_token=...&refresh_token=...
 ```
 
-### POST /auth/password-reset/request
+### POST /api/v1/auth/password-reset/request
 
 Yêu cầu reset password (email flow).
 
@@ -221,7 +221,7 @@ Yêu cầu reset password (email flow).
 
 **Feature Flag:** `ENABLE_ACCOUNT_EMAIL_FLOWS=true`
 
-### POST /auth/password-reset/confirm
+### POST /api/v1/auth/password-reset/confirm
 
 Xác nhận reset password với token.
 
@@ -246,7 +246,7 @@ Xác nhận reset password với token.
 
 **Feature Flag:** `ENABLE_ACCOUNT_EMAIL_FLOWS=true`
 
-### POST /auth/email-verification/request
+### POST /api/v1/auth/email-verification/request
 
 Yêu cầu gửi email xác minh.
 
@@ -267,7 +267,7 @@ Yêu cầu gửi email xác minh.
 
 **Feature Flag:** `ENABLE_ACCOUNT_EMAIL_FLOWS=true`
 
-### POST /auth/email-verification/confirm
+### POST /api/v1/auth/email-verification/confirm
 
 Xác minh email với token.
 
@@ -383,11 +383,21 @@ async signUp(@Body() dto: SignUpDto) {
 
 Auth endpoints có rate limiting:
 
-- `POST /auth/sign-up`: 5 requests/hour per IP
-- `POST /auth/sign-in`: 10 requests/minute per IP
-- `POST /auth/refresh`: 20 requests/minute per token
+- `POST /api/v1/auth/sign-up`: 5 requests/hour per IP
+- `POST /api/v1/auth/sign-in`: 10 requests/minute per IP
+- `POST /api/v1/auth/refresh`: 20 requests/minute per token
 
 ## Security Considerations
+
+### Account Lockout
+
+Chống brute-force password bằng bộ đếm fail trong Redis (`AppCacheService`, fail-open — Redis chết thì không lock):
+
+- Mỗi lần sai password **hoặc email không tồn tại** → `INCR auth:fail:{email}` (window 15 phút, reset counter sau window).
+- Đạt **5 lần fail / 15 phút** → set `auth:lockout:{email}` TTL **15 phút**.
+- Khi đang lock → `sign-in` trả `401 "Too many failed login attempts"` kể cả password đúng.
+- Login thành công → xóa `auth:fail:{email}` (counter reset).
+- Hằng số cấu hình trong `auth.service.ts`: `LOGIN_MAX_ATTEMPTS = 5`, `LOGIN_WINDOW_SECONDS = 15 * 60`, `LOGIN_LOCK_SECONDS = 15 * 60`.
 
 ### Password Hashing
 
@@ -457,12 +467,12 @@ describe('AuthService', () => {
 
 ### Token expired
 
-- Client gọi `/auth/refresh` với refresh token
+- Client gọi `/api/v1/auth/refresh` với refresh token
 - Nếu refresh token cũng hết hạn → user phải đăng nhập lại
 
 ### CSRF token invalid
 
-- Client gọi `/auth/csrf-token` để lấy token mới
+- Client gọi `/api/v1/auth/csrf-token` để lấy token mới
 - Gửi token trong header `x-csrf-token`
 
 ### OAuth callback failed
@@ -476,3 +486,4 @@ describe('AuthService', () => {
 - [User Management](user-management.md)
 - [Configuration](../05-CAU-HINH/environment-variables.md)
 - [API Reference](../04-API/api-reference.md)
+- [Workflows](workflows.md#1-authentication--bảo-mật) — luồng đăng nhập/refresh/lockout

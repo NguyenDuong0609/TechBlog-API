@@ -94,17 +94,42 @@ sum(rate(app_cache_operations_total{result="hit"}[5m]))
 - **Loại**: Gauge
 - **Ý nghĩa**: Theo dõi số lượng jobs trong Bull/Redis queue theo từng trạng thái.
 - **Nhãn (Labels)**:
-  - `queue`: Tên hàng đợi (ví dụ: `email`, `audit`, `notifications`)
+  - `queue`: Tên hàng đợi thực tế: `email-queue`, `image-queue`, `notification-queue`, `content-source-queue`
   - `state`: Trạng thái job (`waiting`, `active`, `completed`, `failed`, `delayed`)
 
 **Ví dụ output:**
 ```promql
 # HELP app_queue_jobs Queue job counts by queue and state.
 # TYPE app_queue_jobs gauge
-app_queue_jobs{queue="email",state="waiting"} 3
-app_queue_jobs{queue="email",state="active"} 1
-app_queue_jobs{queue="email",state="failed"} 0
+app_queue_jobs{queue="notification-queue",state="waiting"} 3
+app_queue_jobs{queue="notification-queue",state="active"} 1
+app_queue_jobs{queue="notification-queue",state="failed"} 15
+app_queue_jobs{queue="content-source-queue",state="delayed"} 2
 ```
+
+### 3.5. Notifications (`app_notifications_created_total`, `app_notifications_read_total`)
+- **Loại**: Counter
+- **Ý nghĩa**: Theo dõi notification được tạo (theo `type` + `channel`: `in_app`/`email`) và số lượng đã đọc.
+- **Instrument tại**: `NotificationsService.create/createMany/markAsRead`.
+
+```promql
+app_notifications_created_total{type="NEW_COMMENT",channel="in_app"} 42
+app_notifications_created_total{type="POST_APPROVED",channel="email"} 7
+app_notifications_read_total 128
+```
+
+### 3.6. WebSocket Connections (`app_socket_connections`)
+- **Loại**: Gauge — số client realtime đang kết nối, cập nhật trong `MainGateway.handleConnection/handleDisconnect`.
+
+```promql
+app_socket_connections 12
+```
+
+### 3.7. Database Pool (`db_pool_*`)
+- **Loại**: Gauge — `db_pool_active_connections`, `db_pool_idle_connections`, `db_pool_max_connections`, `db_pool_waiting_connections`.
+- Thu thập mỗi 10s bởi `DatabaseMetricsService` đọc pool nội bộ TypeORM/pg.
+
+> Metrics phía Postgres server (transactions, deadlocks, cache hit ratio, connections) đến từ **postgres_exporter** (`pg_stat_*`, `pg_settings_*`) — xem dashboard *Database Metrics*.
 
 ---
 
@@ -167,13 +192,26 @@ scrape_configs:
     scrape_interval: 15s
     static_configs:
       - targets: ['redis-exporter:9121']   # Redis Exporter container
+
+  - job_name: postgres
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['postgres-exporter:9187']   # Postgres Exporter container
 ```
+
+`postgres-exporter` (`prometheuscommunity/postgres-exporter`) chạy trong profile `monitoring` của `docker-compose.dev.yml` / `docker-compose.audit.yml`, kết nối bằng `DATA_SOURCE_NAME` từ biến `DB_USERNAME`/`DB_PASSWORD`/`DB_DATABASE`.
 
 ---
 
 ## 6. Pre-configured Grafana Dashboards
 
-Dự án đã dựng sẵn 2 file dashboard metrics chính tại thư mục `observability/grafana/dashboards/`:
+Dự án đã dựng sẵn các file dashboard metrics tại thư mục `observability/grafana/dashboards/` (Grafana tự nạp khi khởi động):
+
+### 📊 0. [Database Metrics](file:///d:/TRAINING/NestJS_Blog_Technical/observability/grafana/dashboards/database-metrics.json)
+- **Panels**: App connection pool (active/idle/max/waiting), Postgres connections (`pg_stat_activity` vs `max_connections`), transaction rate commit/rollback, deadlocks & temp files, buffer cache hit ratio, row activity insert/update/delete.
+
+### 📊 0b. [Business Metrics — Notifications & Realtime](file:///d:/TRAINING/NestJS_Blog_Technical/observability/grafana/dashboards/business-metrics.json)
+- **Panels**: Notification created rate theo type/channel, read rate, realtime WebSocket connections, in-app notifications theo giờ.
 
 ### 📊 1. [NestJS API Metrics](file:///d:/Project_AI/Project_Base_NestJS_V3/observability/grafana/dashboards/nestjs-api-metrics.json)
 Khi Grafana khởi động, dashboard sẽ tự động có mặt tại:

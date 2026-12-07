@@ -14,6 +14,7 @@ Hệ thống cung cấp khả năng quan sát tương đương giữa môi trư�
 | **Metrics** | In-memory `MetricsRegistry`, Prometheus | Thu thập số lượng requests, độ trễ P50/P95/P99, cache hit rate, queue depth |
 | **Redis Exporter** | `oliver006/redis_exporter` | Thu thập metrics hiệu năng Redis (RAM, CPU, Hit/Miss, Commands/s) |
 | **RedisInsight** | `redis/redisinsight:2.68` | Web UI trực quan hóa quản lý dữ liệu cache, TTL, keyspace, Workbench CLI |
+| **Bull Board** | `@bull-board/nestjs` (integrated) | Web UI giám sát BullMQ queues tại `/queues-ui` — job theo trạng thái, retry, logs |
 | **Auditing** | PostgreSQL `audit_events` + Pino event stream | Ghi nhật ký sự kiện nghiệp vụ và an ninh mạng |
 | **Database Audit** | PostgreSQL + pgAudit extension | Ghi nhật ký các câu lệnh DDL/DML cấp độ cơ sở dữ liệu |
 | **Log Shipper** | Grafana Alloy | Tự động phát hiện Docker containers, parse Pino logs, đẩy về Loki |
@@ -34,20 +35,26 @@ Khi khởi động Docker Compose với profile monitoring (ở Dev hoặc Prod)
    - Tỷ lệ Cache Hit / Miss
    - Độ sâu hàng đợi Queue Jobs
    - Top các endpoint chậm nhất
-2. **[Redis & Cache Performance](redis-cache-monitoring.md)**:
+2. **[Redis & Cache Performance]()**:
    - Bộ nhớ Redis (RAM): Dung lượng sử dụng, RAM đỉnh (Peak), Tỷ lệ phân mảnh (Fragmentation ratio)
    - Bộ vi xử lý Redis (CPU): Tỷ lệ tải CPU User vs System, Background saves
    - Tỷ lệ % Cache Hit / Miss: Tỷ lệ tổng quát, thống kê theo từng namespace (`auth`, `users`, `flash-cards`...)
    - Thông lượng mạng & Lệnh: Commands/s, Network I/O, Evicted keys, Keyspace hit rate
-3. **[NestJS Audit Logs](auditing.md)**:
+3. **[NestJS Audit Logs]()**:
    - Dòng sự kiện Audit từ ứng dụng
    - Bộ lọc riêng cho Security Audit Events
    - Nhật ký DDL/DML từ pgAudit
-4. **[NestJS Pino Application Logs](logging.md)**:
+4. **[NestJS Pino Application Logs]()**:
    - Luồng log ứng dụng thời gian thực
    - Phân bổ số lượng log theo từng cấp độ (info, warn, error...)
    - Bảng lọc chuyên biệt cho lỗi ứng dụng (Error / Fatal kèm stack trace)
    - Log hạ tầng từ PostgreSQL và Redis
+5. **[Database Metrics](metrics.md)** (postgres_exporter + app pool):
+   - Connection pool TypeORM (active/idle/waiting) + Postgres connections
+   - Transaction rate, deadlocks, temp files, buffer cache hit ratio, row activity
+6. **[Queue Metrics](../03-CHUC-NANG/background-jobs.md)**: job depth theo queue/trạng thái (`app_queue_jobs`) + Bull Board UI tại `/queues-ui`
+7. **[Business Metrics — Notifications & Realtime](metrics.md)**:
+   - Notification created/read theo type & channel, WebSocket connections
 
 ---
 
@@ -87,8 +94,27 @@ docker compose --env-file .env.prod \
 
 ## 4. Tài liệu chi tiết từng phần
 
-- 🔴 **[Redis & Cache Monitoring](redis-cache-monitoring.md)**: Hướng dẫn sử dụng RedisInsight UI và giám sát RAM, CPU, % Cache Hit/Miss trên Grafana.
+- 🔴 **[Redis & Cache Monitoring]()**: Hướng dẫn sử dụng RedisInsight UI và giám sát RAM, CPU, % Cache Hit/Miss trên Grafana.
 - 📊 **[Metrics](metrics.md)**: Định nghĩa chỉ số, PromQL queries, cách tích hợp vào code.
-- 📋 **[Auditing](auditing.md)**: Cấu trúc bảng `audit_events`, logic kiểm toán, phân loại an ninh, pgAudit.
-- 📝 **[Logging](logging.md)**: Chuẩn cấu trúc JSON Pino, quản lý log levels, bộ thu gom Alloy.
+- 📋 **[Auditing]()**: Cấu trúc bảng `audit_events`, logic kiểm toán, phân loại an ninh, pgAudit.
+- 📝 **[Logging]()**: Chuẩn cấu trúc JSON Pino, quản lý log levels, bộ thu gom Alloy.
 - 🖥️ **[Monitoring](monitoring.md)**: Health checks endpoint, kiến trúc provisioning, checklist triển khai.
+
+### Logging (Pino + Alloy + Loki)
+
+- Chuẩn cấu trúc JSON Pino
+- Log levels, bộ thu gom Alloy, Loki dashboards
+-> Xem []()
+
+### Auditing (Audit Events + pgAudit)
+
+- Bảng audit_events, pgAudit
+- Phân loại security events
+-> Xem []()
+
+### Redis Cache Monitoring (RedisInsight + Grafana)
+
+- UI RedisInsight, metrics Redis export
+- Cache hit rate, RAM, CPU
+-> Xem []()
+

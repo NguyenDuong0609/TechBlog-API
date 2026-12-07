@@ -72,21 +72,21 @@ export class FlashCardsController {
 
 | Flag | Default | Description | Affects |
 |------|---------|-------------|---------|
-| `ENABLE_FLASH_CARDS` | `false` | Flash cards CRUD | `/flash-cards/*` |
-| `ENABLE_COLLECTIONS` | `false` | Collections CRUD | `/collections/*` |
-| `ENABLE_TOPICS` | `false` | Topics CRUD | `/topics/*` |
-| `ENABLE_CHECKIN` | `false` | Check-in tracking | `/checkin/*` |
-| `ENABLE_COMMENTS` | `false` | Comments system | `/comments/*` |
-| `ENABLE_FLASH_CARD_STATES` | `false` | Flash card workflow | `/flash-cards-state/*` |
-| `ENABLE_STUDENT_CARD_UPLOADS` | `false` | Student card upload | `/users/student-cards` |
+| `ENABLE_FLASH_CARDS` | `false` | Flash cards CRUD | `/api/v1/flash-cards/*` |
+| `ENABLE_COLLECTIONS` | `false` | Collections CRUD | `/api/v1/collections/*` |
+| `ENABLE_TOPICS` | `false` | Topics CRUD | `/api/v1/topics/*` |
+| `ENABLE_CHECKIN` | `false` | Check-in tracking | `/api/v1/checkin/*` |
+| `ENABLE_COMMENTS` | `false` | Comments system | `/api/v1/comments/*` |
+| `ENABLE_FLASH_CARD_STATES` | `false` | Flash card workflow | `/api/v1/flash-cards-state/*` |
+| `ENABLE_STUDENT_CARD_UPLOADS` | `false` | Student card upload | `/api/v1/admin/users/student-cards` |
 
 ### Integrations
 
 | Flag | Default | Description | Affects |
 |------|---------|-------------|---------|
 | `ENABLE_S3` | `false` | AWS S3 integration | Media upload/download |
-| `ENABLE_GOOGLE_OAUTH` | `false` | Google OAuth2 | `/auth/google/*` |
-| `ENABLE_ACCOUNT_EMAIL_FLOWS` | `false` | Email verification/reset | `/auth/password-reset/*`, `/auth/email-verification/*` |
+| `ENABLE_GOOGLE_OAUTH` | `false` | Google OAuth2 | `/api/v1/auth/google/*` |
+| `ENABLE_ACCOUNT_EMAIL_FLOWS` | `false` | Email verification/reset | `/api/v1/auth/password-reset/*`, `/api/v1/auth/email-verification/*` |
 | `REQUIRE_VERIFIED_EMAIL` | `false` | Require verified email | Sign-in/sign-up |
 | `ENABLE_METRICS` | `false` | Prometheus metrics | `/metrics` |
 

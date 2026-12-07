@@ -78,7 +78,7 @@ export class User {
 
 ## Endpoints
 
-### GET /users
+### GET /api/v1/admin/users
 
 Lấy danh sách users (Admin only).
 
@@ -122,7 +122,7 @@ Lấy danh sách users (Admin only).
 
 **Auth:** Admin only
 
-### POST /users
+### POST /api/v1/admin/users
 
 Tạo user mới (Admin only).
 
@@ -167,7 +167,7 @@ Tạo user mới (Admin only).
 
 **Auth:** Admin only
 
-### GET /users/me
+### GET /api/v1/users/me
 
 Lấy profile của user hiện tại.
 
@@ -196,7 +196,7 @@ Lấy profile của user hiện tại.
 }
 ```
 
-### GET /users/:id
+### GET /api/v1/users/:id
 
 Lấy chi tiết user (Admin hoặc chính user đó).
 
@@ -226,7 +226,7 @@ Lấy chi tiết user (Admin hoặc chính user đó).
 - `404 Not Found` - User không tồn tại
 - `403 Forbidden` - Không có quyền xem
 
-### PATCH /users/:id
+### PATCH /api/v1/users/:id
 
 Cập nhật user (Admin hoặc chính user đó).
 
@@ -278,7 +278,7 @@ Cập nhật user (Admin hoặc chính user đó).
 - `403 Forbidden` - Không có quyền cập nhật
 - `409 Conflict` - Username/email đã tồn tại
 
-### DELETE /users/:id
+### DELETE /api/v1/admin/users/:id
 
 Xóa user (Admin only, soft delete).
 
@@ -289,6 +289,22 @@ Xóa user (Admin only, soft delete).
 **Errors:**
 - `404 Not Found` - User không tồn tại
 - `403 Forbidden` - Không phải admin
+
+### PATCH /api/v1/admin/users/:id/role
+
+Đổi role của user (Admin only). Ghi audit `USER_ROLE_CHANGED` trong cùng transaction; invalidate cache `admin-users` + `posts` (ảnh hưởng `getAdminUserIds` cho notification fan-out).
+
+**Body:** `{ "role": "Admin" | "Author" | "User" }` (xem `UpdateUserRoleDto`)
+
+### PATCH /api/v1/admin/users/:id/status
+
+Khóa/mở khóa tài khoản user (Admin only). Ghi audit `USER_LOCKED`/`USER_UNLOCKED`.
+
+**Body:** `{ "isActive": boolean }` (xem `UpdateUserStatusDto`)
+
+### POST /api/v1/admin/users/student-cards
+
+Upload student card (multipart, Admin only; yêu cầu `ENABLE_STUDENT_CARD_UPLOADS`).
 
 ## Service Methods
 
@@ -567,5 +583,5 @@ describe('UsersService', () => {
 ## Tài liệu liên quan
 
 - [Authentication](authentication.md)
-- [User Roles](../03-CHUC-NANG/domain-modules.md#user-roles)
+- [User Roles](../04-API/api-reference.md#3-user-roles)
 - [API Reference](../04-API/api-reference.md)

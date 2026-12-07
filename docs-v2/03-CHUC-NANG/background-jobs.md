@@ -9,6 +9,7 @@ Queue module xử lý các tác vụ bất đồng bộ:
 - Email queue
 - Image processing queue
 - Notification queue
+- Scheduled content source refresh
 - Job monitoring
 - Retry with backoff
 - Failed job handling
@@ -116,6 +117,28 @@ export class EmailProcessor {
 }
 ```
 
+## Scheduled content source refresh
+
+The admin API can manage content sources and five-field cron schedules through
+`/api/v1/admin/content-sources`. Scheduled jobs refresh article metadata and place matching
+items in the review list; they never fetch full article bodies automatically.
+
+For Viblo, search and filters operate on the latest entries from its public RSS
+feed (up to 40 entries); supported filters include keyword, author, and
+publication date. Full content is fetched only by the explicit
+`POST /api/v1/admin/content-sources/viblo/import` confirmation endpoint. Imported items can
+then be converted to local `DRAFT` posts by an admin. Viblo's `/search` path is
+disallowed by its `robots.txt`, so the integration does not scrape that route.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/admin/content-sources/viblo/search` | Preview RSS articles using `q`, `author`, `publishedAfter`, `publishedBefore`, `offset`, and `limit`. |
+| `POST /api/v1/admin/content-sources/viblo/import` | Confirm a selected article and fetch its full content into the review area. |
+| `GET /api/v1/admin/content-sources/articles` | List discovered/imported articles; filter by status and pagination. |
+| `POST /api/v1/admin/content-sources/articles/:articleId/create-draft` | Convert an imported article into a local `DRAFT`, retaining its source link. |
+| `POST /api/v1/admin/content-sources/:id/refresh` | Queue an on-demand metadata refresh for a configured source. |
+| `GET/POST/PATCH/DELETE /api/v1/admin/content-sources` | Manage sources and their optional cron schedules. |
+
 ## Queue Types
 
 ### 1. Email Queue
@@ -202,7 +225,7 @@ await queueService.addNotificationJob({
 
 ## Endpoints
 
-### GET /queues/:name/status
+### GET /api/v1/admin/queues/:name/status
 
 Lấy thống kê queue.
 
@@ -227,7 +250,7 @@ Lấy thống kê queue.
 
 **Auth:** Admin or Internal
 
-### GET /queues/:name/jobs/:jobId
+### GET /api/v1/admin/queues/:name/jobs/:jobId
 
 Lấy chi tiết job.
 
@@ -330,31 +353,73 @@ redis:
 
 ## Monitoring
 
-### Queue Dashboard
+### Bull Board Dashboard (UI giám sát queue)
 
-Sử dụng Bull Board để monitor:
+Hệ thống tích hợp **Bull Board** (`@bull-board/nestjs` + `@bull-board/express`) — dashboard web trực quan cho BullMQ, thay thế hoàn toàn việc query thủ công qua API.
+
+#### Truy cập
+
+| Môi trường | URL |
+|---|---|
+| Development | `http://localhost:3000/queues-ui` |
+| Production | `https://<api-domain>/queues-ui` |
+
+> Route **không** nằm dưới `/api/v1` — được exclude khỏi global prefix trong `main.ts`.
+
+#### Xác thực
+
+Bull Board **bắt buộc admin** qua `BullBoardAuthMiddleware` (`src/modules/queue/middleware/bull-board-auth.middleware.ts`):
+
+- Chấp nhận `access_token` cookie (dùng chung phiên đăng nhập admin UI — cookie scope theo domain, không theo port) **hoặc** `Authorization: Bearer <admin_access_token>`
+- Verify JWT HS256 bằng `jwt.accessTokenSecret` → tra `users.role_id → user_roles.name` → yêu cầu `Admin` + `isActive`
+- Chưa login → `401`; user không phải admin → `403`
+
+#### Tính năng UI
+
+- **Tổng quan từng queue**: `email-queue`, `image-queue`, `notification-queue`, `content-source-queue` — số job theo trạng thái: `waiting`, `active`, `completed`, `failed`, `delayed`, `prioritized`
+- **Job list**: lọc theo trạng thái, tìm theo job name/id, xem payload (`data`), `attemptsMade`, `failedReason`, timestamps (`processedOn`, `finishedOn`)
+- **Hành động**: Retry job failed, xóa job, clean jobs theo trạng thái + grace time, pause/resume queue, promote delayed jobs, xem job logs
+- **Job schedulers**: xem repeatable jobs (vd `cleanup-old-notifications`, `overdue-scheduled-posts-scan`) và chạy thủ công
+- **Metrics**: charts cho queue depth theo thời gian (nếu bật metrics module)
+
+#### Cấu hình trong code
 
 ```typescript
-import { BullAdapter } from '@bull-board/api/bullAdapter';
-import { ExpressAdapter } from '@bull-board/express';
-
-const serverAdapter = new ExpressAdapter();
-serverAdapter.setBasePath('/admin/queues');
-
-const { createBullBoard } = require('@bull-board/api');
-createBullBoard({
-  queues: [
-    new BullAdapter(emailQueue),
-    new BullAdapter(imageQueue),
-    new BullAdapter(notificationQueue),
-  ],
-  serverAdapter,
-});
-
-app.use('/admin/queues', serverAdapter.getRouter());
+// src/modules/queue/queue.module.ts
+BullBoardModule.forRoot({
+  route: 'queues-ui',
+  adapter: ExpressAdapter,
+  middleware: [BullBoardAuthMiddleware],
+}),
+BullBoardModule.forFeature(
+  { name: 'email-queue', adapter: BullMQAdapter },
+  { name: 'image-queue', adapter: BullMQAdapter },
+  { name: 'notification-queue', adapter: BullMQAdapter },
+),
 ```
 
-Access tại: `http://localhost:3000/admin/queues`
+Queue `content-source-queue` được đăng ký riêng trong `content-sources.module.ts` qua `BullBoardModule.forFeature`.
+
+#### Build / cài đặt
+
+Packages đã khai báo trong `package.json`:
+
+```bash
+npm install   # cài @bull-board/nestjs@9.14.0 + @bull-board/express@9.14.0
+```
+
+> **Lưu ý Docker dev**: container mount source nhưng `node_modules` là anonymous volume → sau khi `npm install` trên host cần cài lại trong container:
+> ```bash
+> docker exec -u root nestjs_blog_technical-api-1 sh -c "cd /usr/src/app && npm install"
+> ```
+> Nếu `docker compose down -v` (xóa volume) thì chạy lại lệnh trên hoặc rebuild image.
+
+#### API endpoints đi kèm (không qua UI)
+
+- `GET /api/v1/admin/queues/:name/status` — đếm job theo trạng thái (cho admin UI custom)
+- `GET /api/v1/admin/queues/:name/jobs/:jobId` — chi tiết 1 job
+
+Bull Board UI gọi nội bộ `GET /queues-ui/api/queues`, `/queues-ui/api/queues/:name/jobs`... — cùng dữ liệu, nhiều tính năng hơn (list/retry/clean).
 
 ### Metrics
 

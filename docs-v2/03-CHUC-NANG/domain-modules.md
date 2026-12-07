@@ -65,11 +65,11 @@ export class Topic {
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/topics` | Auth | Danh sách topics |
-| POST | `/topics` | Auth | Tạo topic mới |
-| GET | `/topics/:id` | Auth | Chi tiết topic |
-| PATCH | `/topics/:id` | Auth | Cập nhật topic |
-| DELETE | `/topics/:id` | Auth | Xóa topic |
+| GET | `/api/v1/topics` | Auth | Danh sách topics |
+| POST | `/api/v1/admin/topics` | Auth | Tạo topic mới |
+| GET | `/api/v1/topics/:id` | Auth | Chi tiết topic |
+| PATCH | `/api/v1/admin/topics/:id` | Auth | Cập nhật topic |
+| DELETE | `/api/v1/admin/topics/:id` | Auth | Xóa topic |
 
 ### Example
 
@@ -126,11 +126,11 @@ export class Collection {
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/collections` | Auth | Danh sách collections |
-| POST | `/collections` | Auth | Tạo collection mới |
-| GET | `/collections/:id` | Auth | Chi tiết collection |
-| PATCH | `/collections/:id` | Auth | Cập nhật collection |
-| DELETE | `/collections/:id` | Auth | Xóa collection |
+| GET | `/api/v1/collections` | Auth | Danh sách collections |
+| POST | `/api/v1/collections` | Auth | Tạo collection mới |
+| GET | `/api/v1/collections/:id` | Auth | Chi tiết collection |
+| PATCH | `/api/v1/collections/:id` | Auth | Cập nhật collection |
+| DELETE | `/api/v1/collections/:id` | Auth | Xóa collection |
 
 ### Example
 
@@ -189,11 +189,11 @@ export class FlashCard {
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/flash-cards` | Auth | Danh sách flash cards |
-| POST | `/flash-cards` | Auth | Tạo flash card mới |
-| GET | `/flash-cards/:id` | Auth | Chi tiết flash card |
-| PATCH | `/flash-cards/:id` | Auth | Cập nhật flash card |
-| DELETE | `/flash-cards/:id` | Auth | Xóa flash card |
+| GET | `/api/v1/flash-cards` | Auth | Danh sách flash cards |
+| POST | `/api/v1/flash-cards` | Auth | Tạo flash card mới |
+| GET | `/api/v1/flash-cards/:id` | Auth | Chi tiết flash card |
+| PATCH | `/api/v1/flash-cards/:id` | Auth | Cập nhật flash card |
+| DELETE | `/api/v1/flash-cards/:id` | Auth | Xóa flash card |
 
 ### Example
 
@@ -258,16 +258,16 @@ export class FlashCardState {
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/flash-cards-state` | Auth | Danh sách cards |
-| POST | `/flash-cards-state` | Auth | Tạo draft mới |
-| GET | `/flash-cards-state/:id` | Auth | Chi tiết card |
-| PATCH | `/flash-cards-state/:id` | Auth | Cập nhật draft |
-| POST | `/flash-cards-state/:id/submit` | Auth | Gửi review |
-| POST | `/flash-cards-state/:id/approve` | Auth | Phê duyệt |
-| POST | `/flash-cards-state/:id/reject` | Auth | Từ chối |
-| POST | `/flash-cards-state/:id/publish` | Auth | Xuất bản |
-| GET | `/flash-cards-state/:id/transitions` | Auth | Lịch sử |
-| GET | `/flash-cards-state/:id/allowed-transitions` | Auth | State được phép |
+| GET | `/api/v1/flash-cards-state` | Auth | Danh sách cards |
+| POST | `/api/v1/flash-cards-state` | Auth | Tạo draft mới |
+| GET | `/api/v1/flash-cards-state/:id` | Auth | Chi tiết card |
+| PATCH | `/api/v1/flash-cards-state/:id` | Auth | Cập nhật draft |
+| POST | `/api/v1/flash-cards-state/:id/submit` | Auth | Gửi review |
+| POST | `/api/v1/flash-cards-state/:id/approve` | Auth | Phê duyệt |
+| POST | `/api/v1/flash-cards-state/:id/reject` | Auth | Từ chối |
+| POST | `/api/v1/flash-cards-state/:id/publish` | Auth | Xuất bản |
+| GET | `/api/v1/flash-cards-state/:id/transitions` | Auth | Lịch sử |
+| GET | `/api/v1/flash-cards-state/:id/allowed-transitions` | Auth | State được phép |
 
 ### Transition Rules
 
@@ -293,12 +293,12 @@ export class FlashCardState {
 
 **Submit for review:**
 ```bash
-POST /flash-cards-state/{id}/submit
+POST /api/v1/flash-cards-state/{id}/submit
 ```
 
 **Approve:**
 ```bash
-POST /flash-cards-state/{id}/approve
+POST /api/v1/flash-cards-state/{id}/approve
 {
   "comment": "Good content"
 }
@@ -371,19 +371,48 @@ export class CommentClosure {
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/comments/posts/:postId` | Auth | Tạo comment gốc |
-| POST | `/comments/:commentId/replies` | Auth | Tạo reply |
-| GET | `/comments/posts/:postId/tree` | Auth | Lấy cây comment |
-| GET | `/comments/:id/ancestors` | Auth | Lấy ancestors |
-| GET | `/comments/:id/descendants` | Auth | Lấy descendants |
-| PATCH | `/comments/:id` | Auth | Cập nhật comment |
-| DELETE | `/comments/:id` | Auth | Xóa comment |
+| POST | `/api/v1/comments/posts/:postId` | Auth | Tạo comment gốc |
+| POST | `/api/v1/comments/:commentId/replies` | Auth | Tạo reply |
+| GET | `/api/v1/comments/posts/:postId/tree` | Auth | Lấy cây comment |
+| GET | `/api/v1/comments/:id/ancestors` | Auth | Lấy ancestors |
+| GET | `/api/v1/comments/:id/descendants` | Auth | Lấy descendants |
+| PATCH | `/api/v1/comments/:id` | Auth | Cập nhật comment |
+| DELETE | `/api/v1/comments/:id` | Auth | Xóa comment |
+| POST/PATCH | `/api/v1/admin/comments/:id/hide` | Admin | Ẩn comment (moderation) |
+| POST/PATCH | `/api/v1/admin/comments/:id/unhide` | Admin | Bỏ ẩn comment |
+
+### Moderation & Realtime (post-mod)
+
+Blog dùng **post-moderation**: comment hiển thị công khai ngay khi tạo, admin giám sát & ẩn sau — không qua hàng chờ duyệt.
+
+**Notification fan-out** (tất cả qua `NotificationsService.createMany`, tôn trọng user preferences, emit realtime `new_notification` về room `user:{id}`):
+
+| Loại | Người nhận | Điều kiện |
+|---|---|---|
+| `NEW_COMMENT` | Tác giả bài viết | Comment gốc, không phải tự comment |
+| `REPLY` | Tác giả comment cha | Reply, không reply chính mình (có email) |
+| `MENTION` | User được tag `@username` | Parse regex `/@([A-Za-z0-9_.-]{2,50})/g` trên content; dedup với REPLY/NEW_COMMENT |
+| `SYSTEM` | Tất cả admin | Mỗi comment mới → "cần kiểm duyệt" (kèm `postId`/`commentId`/`postSlug` trong `data`) |
+
+**Socket.io realtime** — room `post:{postId}` (anonymous được join):
+
+| Event | Khi nào |
+|---|---|
+| `new_comment` | Comment/reply mới |
+| `comment_updated` | Tác giả sửa comment |
+| `comment_deleted` | Xóa comment |
+| `comment_hidden` / `comment_unhidden` | Admin ẩn/hiện |
+| `user_typing` | User đang gõ |
+
+Room `user:{userId}` nhận `new_notification`; room `admins` cho admin user.
+
+**Cache:** comment tree cache theo post; `commentCount` trên post invalidate namespace `posts` sau mỗi create/delete; post detail cache 15s.
 
 ### Example
 
 **Tạo comment gốc:**
 ```bash
-POST /comments/posts/post-123
+POST /api/v1/comments/posts/post-123
 {
   "content": "Great article!"
 }
@@ -391,7 +420,7 @@ POST /comments/posts/post-123
 
 **Tạo reply:**
 ```bash
-POST /comments/comment-456/replies
+POST /api/v1/comments/comment-456/replies
 {
   "content": "I agree!"
 }
@@ -399,7 +428,7 @@ POST /comments/comment-456/replies
 
 **Lấy cây comment:**
 ```bash
-GET /comments/posts/post-123/tree?offset=0&limit=10
+GET /api/v1/comments/posts/post-123/tree?offset=0&limit=10
 ```
 
 **Feature Flag:** `ENABLE_COMMENTS`
@@ -444,10 +473,10 @@ export class Checkin {
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/checkin` | Auth | Check-in hôm nay |
-| GET | `/checkin/history` | Auth | Lịch sử check-in |
-| GET | `/checkin/stats` | Auth | Thống kê streak |
-| GET | `/checkin/status` | Auth | Trạng thái hôm nay |
+| POST | `/api/v1/checkin` | Auth | Check-in hôm nay |
+| GET | `/api/v1/checkin/history` | Auth | Lịch sử check-in |
+| GET | `/api/v1/checkin/stats` | Auth | Thống kê streak |
+| GET | `/api/v1/checkin/status` | Auth | Trạng thái hôm nay |
 
 ### Logic
 
@@ -460,7 +489,7 @@ export class Checkin {
 
 **Check-in:**
 ```bash
-POST /checkin
+POST /api/v1/checkin
 ```
 
 **Thống kê:**
@@ -549,18 +578,55 @@ Nếu không cần một module domain:
 - [Configuration - Feature Flags](../05-CAU-HINH/feature-flags.md)
 - [Architecture](../02-CODE-CHUC-NANG/architecture.md)
 - [API Reference](../04-API/api-reference.md)
+- [Workflows](workflows.md) — luồng nghiệp vụ đầu-cuối (auth, post lifecycle, comment fan-out, realtime, cache)
 
 ## Posts Moderation, Revisions & Preview (TechBlog)
 
 - **Lịch sử duyệt (`post_moderation_logs`)**: Lưu toàn bộ sự kiện `SUBMITTED`, `APPROVED`, `REJECTED`, `ARCHIVED`, `RESTORED`, `WITHDRAWN`, `PUBLISHED` trong cùng transaction với chuyển trạng thái.
 - **Khóa sửa khi `PENDING`**: Author sửa bài `PENDING` sẽ tự rút về `DRAFT` (ghi log `WITHDRAWN`, trả `withdrawnFromReview: true`); Admin sửa trực tiếp và ghi audit log.
 - **Lịch sử phiên bản (`post_revisions`)**: Lưu tối đa `POST_MAX_REVISIONS` (mặc định 50) bản ghi mỗi bài. Lưu ý: sửa bài `PUBLISHED` hiện được lưu vết bằng revision + audit log; luồng "bản sửa chờ duyệt" cho bài `PUBLISHED` nằm trong backlog.
-- **Preview bài chưa publish**: `GET /posts/:id/preview` (owner/admin) và `POST /posts/:id/preview-token` -> `GET /posts/preview/:token` (signed HMAC, không tăng `viewCount`).
+- **Preview bài chưa publish**: `GET /api/v1/posts/:id/preview` (owner/admin) và `POST /api/v1/posts/:id/preview-token` -> `GET /api/v1/posts/preview/:token` (signed HMAC, không tăng `viewCount`).
+- **Admin moderation endpoints** (`/api/v1/admin/posts`, Admin only): `GET /admin/posts` (list-all mọi status), `GET /admin/posts/pending-count`, `POST /admin/posts/:id/publish|approve|reject|schedule|cancel-schedule`. `publish`/`approve` đều gọi `notifyAfterApprove` → author nhận `POST_APPROVED` (in-app + email mandatory) rồi fan-out `post-published-fanout` (`NEW_POST_FROM_FOLLOWING` in-app only — không email; `NEW_POST_IN_CATEGORY` in-app only).
+- **Cache post**: detail `findBySlug`/`findByIdOrSlug` cache 15s (view count vẫn ghi mỗi request); publish/unpublish/archive/restore/delete invalidate namespace `posts` + aggregate counts (`users`/`categories`/`tags`).
 
 ### Đợt 3 — Khám phá, Preferences & Hẹn giờ xuất bản
 
 - **Chống đếm trùng lượt xem**: Redis `SET post:view:{postId}:{userId|ipHash} 1 EX 1800 NX` (`POST_VIEW_DEDUP_TTL_SECONDS`), fail-open khi Redis lỗi.
 - **Composite Indexes (`1796000000000`)**: `posts(status, publishedAt)`, `posts(authorId, status, created_at)`, `posts(status, submittedAt)`, `posts(status, scheduledAt)` phục vụ feed public, `my posts`, hàng đợi `PENDING` và quét bài `SCHEDULED` quá hạn. (Lưu ý: chạy `EXPLAIN (ANALYZE, BUFFERS)` sau `npm run migration:run` trên PostgreSQL thực tế để kiểm chứng Index Scan).
-- **Notification Preferences & Unsubscribe**: `GET/PATCH /notifications/preferences` (không cho tắt in-app với `POST_APPROVED`, `POST_REJECTED`), `GET/POST /notifications/unsubscribe?token=...` tắt `emailEnabled` bằng HMAC token.
-- **Khám phá**: `GET /posts/:slug/related` (cùng category/tag, cache theo slug + limit) và `GET /authors/:identifier` (public, chỉ trả thông tin công khai + bài `PUBLISHED`).
-- **Hẹn giờ xuất bản (`SCHEDULED`)**: `POST /posts/:id/schedule` & `POST /posts/:id/cancel-schedule` (Admin only), BullMQ delayed job `post:{id}:publish` + cron quét bù mỗi 5 phút (`*/5 * * * *`).
+- **Notification Preferences & Unsubscribe**: `GET/PATCH /api/v1/notifications/preferences` (không cho tắt in-app với `POST_APPROVED`, `POST_REJECTED`), `GET/POST /api/v1/notifications/unsubscribe?token=...` tắt `emailEnabled` bằng HMAC token.
+- **Khám phá**: `GET /api/v1/posts/:slug/related` (cùng category/tag, cache theo slug + limit) và `GET /api/v1/authors/:identifier` (public, chỉ trả thông tin công khai + bài `PUBLISHED`).
+- **Hẹn giờ xuất bản (`SCHEDULED`)**: `POST /api/v1/admin/posts/:id/schedule` & `POST /api/v1/admin/posts/:id/cancel-schedule` (Admin only), BullMQ delayed job `post:{id}:publish` + cron quét bù mỗi 5 phút (`*/5 * * * *`).
+
+## Notifications & Realtime
+
+### Endpoints
+
+| Method | Endpoint | Auth | Mô tả |
+|--------|----------|------|-------|
+| GET | `/api/v1/notifications` | Auth | Danh sách thông báo (phân trang) |
+| GET | `/api/v1/notifications/unread-count` | Auth | Số thông báo chưa đọc (cache Redis) |
+| PATCH | `/api/v1/notifications/{id}/read` | Auth | Đánh dấu đã đọc |
+| PATCH | `/api/v1/notifications/read-all` | Auth | Đánh dấu tất cả đã đọc |
+| DELETE | `/api/v1/notifications/{id}` | Auth | Xóa thông báo |
+| GET/PATCH | `/api/v1/notifications/preferences` | Auth | Notification preferences |
+| GET/POST | `/api/v1/notifications/unsubscribe` | Public | Tắt email bằng HMAC token |
+
+### Loại notification
+
+| Type | Người nhận | Ghi chú |
+|------|-----------|---------|
+| `NEW_COMMENT` | Tác giả bài | Comment gốc |
+| `REPLY` | Tác giả comment cha | Có email |
+| `MENTION` | User được tag `@username` | Parse từ comment content |
+| `NEW_POST_FROM_FOLLOWING` | Followers của author | In-app + realtime, **không email** (chống spam) |
+| `NEW_POST_IN_CATEGORY` | Subscriber của category | In-app only |
+| `POST_PENDING` | Tất cả admin | Author submit bài chờ duyệt |
+| `POST_APPROVED` / `POST_REJECTED` | Tác giả bài | Mandatory email |
+| `SYSTEM` | Tất cả admin | Comment mới cần kiểm duyệt (post-mod) |
+| `NEW_MESSAGE` | Người nhận chat | Realtime |
+
+### Realtime
+
+- Mọi notification mới → emit `new_notification` tới room `user:{userId}` qua Socket.io.
+- Comment events trên room `post:{postId}`: `new_comment`, `comment_updated`, `comment_deleted`, `comment_hidden`, `comment_unhidden`, `user_typing`.
+- Admin user socket join thêm room `admins`.

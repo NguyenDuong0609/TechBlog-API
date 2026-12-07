@@ -41,8 +41,10 @@ Dự án NestJS Base được trang bị một hệ sinh thái giám sát hoàn 
 | Thành phần | Vai trò | Port (Dev) | Port (Prod) |
 |---|---|---|---|
 | **NestJS API** | Ứng dụng chính, phát sinh logs (Pino JSON) và metrics | `3000` (Dev .env) | `3000` |
-| **Prometheus** | Thu thập và lưu trữ time-series metrics từ `/metrics` và `redis-exporter` | `9090` | Internal |
+| **Prometheus** | Thu thập và lưu trữ time-series metrics từ `/metrics`, `redis-exporter` và `postgres-exporter` | `9090` | Internal |
 | **Redis Exporter** | Thu thập metrics RAM, CPU, lệnh Redis và keyspace | `9121` (container) | Internal |
+| **Postgres Exporter** | Thu thập metrics Postgres (`pg_stat_*`): connections, transactions, deadlocks, cache hit | `9187` (container) | Internal |
+| **Bull Board** | Web UI giám sát BullMQ queues tại `/queues-ui` (admin only) | `3000/queues-ui` | Theo domain API |
 | **RedisInsight** | Web UI trực quan hóa quản lý key, namespace cache và Redis CLI | `5540` | `5540` (profile `redis-ui`) |
 | **Grafana Loki** | Lưu trữ và đánh chỉ mục logs từ container stdout | `3100` | Internal |
 | **Grafana Alloy** | Docker log collector - đọc container logs, parse JSON, đẩy vào Loki | `12345` | Internal |
@@ -52,7 +54,7 @@ Dự án NestJS Base được trang bị một hệ sinh thái giám sát hoàn 
 
 ## 2. Pre-provisioned Dashboards trong Grafana
 
-Khi khởi động monitoring stack (ở cả Dev và Prod), Grafana **tự động load sẵn 4 dashboards** từ thư mục `observability/grafana/dashboards/`:
+Khi khởi động monitoring stack (ở cả Dev và Prod), Grafana **tự động load sẵn các dashboards** từ thư mục `observability/grafana/dashboards/` (hiện có 7 file):
 
 ### 📊 1. `NestJS API Metrics` (`nestjs-api-metrics.json`)
 *Dữ liệu nguồn: Prometheus*
@@ -103,6 +105,27 @@ Khi khởi động monitoring stack (ở cả Dev và Prod), Grafana **tự đ�
 - **Level Distribution**: Biểu đồ tròn tỷ lệ phần trăm các log level.
 - **Application Errors Only**: Panel chuyên dụng lọc riêng các bản ghi lỗi (`level="error"` hoặc `level="fatal"`).
 - **Postgres & Redis Infrastructure Logs**: Xem log từ các dịch vụ hạ tầng đi kèm.
+
+### 🗄️ 5. `Database Metrics` (`database-metrics.json`)
+*Dữ liệu nguồn: Prometheus (app `/metrics` + `postgres-exporter`)*
+- **Application Connection Pool (TypeORM)**: `db_pool_active/idle/max/waiting_connections` — số kết nối pool của app.
+- **Postgres Connections**: `pg_stat_activity_count` theo database vs `pg_settings_max_connections`.
+- **Transaction Rate**: commit/rollback mỗi giây theo `pg_stat_database_xact_*`.
+- **Deadlocks & Temp Files**: `pg_stat_database_deadlocks`, `pg_stat_database_temp_files` — dấu hiệu query nặng/lock.
+- **Buffer Cache Hit Ratio**: `blks_hit / (hit + read)` — lý tưởng > 99%; thấp nghĩa là thiếu RAM cho shared_buffers.
+- **Row Activity**: insert/update/delete rate theo database.
+
+### 📬 6. `Queue Metrics` (`queue-metrics.json`)
+*Dữ liệu nguồn: Prometheus (`app_queue_jobs`)*
+- Job depth theo queue × trạng thái cho cả 4 queues: `email-queue`, `image-queue`, `notification-queue`, `content-source-queue`.
+- Kết hợp **Bull Board** (`/queues-ui`, admin only) để xem chi tiết job, retry/xóa failed jobs — xem [background-jobs.md](../03-CHUC-NANG/background-jobs.md#bull-board-dashboard-ui-giám-sát-queue).
+
+### 📈 7. `Business Metrics — Notifications & Realtime` (`business-metrics.json`)
+*Dữ liệu nguồn: Prometheus (`app_notifications_*`, `app_socket_connections`)*
+- **Notifications Created Rate**: theo `type` (NEW_COMMENT, POST_APPROVED...) × `channel` (`in_app`/`email`), stacked chart.
+- **Notifications Read Rate**: `rate(app_notifications_read_total[5m])`.
+- **Realtime Connections**: số WebSocket clients đang kết nối (`app_socket_connections`).
+- **In-App Notifications (last 1h)**: bar chart tổng theo type trong 1 giờ.
 
 ---
 
@@ -256,11 +279,110 @@ services:
 
 ---
 
-## 7. Xử lý sự cố thường gặp (Troubleshooting)
+## 7. Hướng dẫn đọc thông số & sử dụng
+
+### 7.1. Các kênh giám sát và khi nào dùng cái nào
+
+| Nhu cầu | Công cụ | URL (dev) |
+|---|---|---|
+| Xem job queue trực quan, retry/xóa job lỗi | **Bull Board** | `http://localhost:3000/queues-ui` (admin) |
+| Biểu đồ metrics tổng hợp (API, DB, Redis, queue, noti) | **Grafana** | `http://localhost:3001` (admin/admin) |
+| Query PromQL tự do, kiểm tra target sống/chết | **Prometheus UI** | `http://localhost:9090` |
+| Raw metrics dạng text | `curl /metrics` | `http://localhost:3000/metrics` (IP allowlist) |
+| Logs ứng dụng + audit + lỗi | **Grafana → Loki dashboards** | `http://localhost:3001` |
+| Duyệt/sửa Redis keys, TTL, Workbench | **RedisInsight** | `http://localhost:5540` |
+| Queue stats nhanh qua API | `GET /api/v1/admin/queues/:name/status` | Bearer admin token |
+
+### 7.2. Đọc raw `/metrics`
+
+```bash
+curl http://localhost:3000/metrics | grep -E 'app_queue_jobs|app_notifications|app_socket|db_pool'
+```
+
+Ý nghĩa nhanh từng nhóm:
+
+- **`app_queue_jobs{queue,state}`** — gauge, số job hiện tại. `waiting` tăng liên tục = worker nghẽn; `failed` tăng = job lỗi (xem `failedReason` trên Bull Board); `delayed` = job hẹn giờ (scheduled publish, cleanup).
+- **`app_notifications_created_total{type,channel}`** — counter tích lũy. `rate(...[5m])` cho biết noti/s; `channel="email"` tăng mà email-queue `waiting` tăng → email backlog.
+- **`app_notifications_read_total`** — counter; so với created để đánh giá tỉ lệ đọc.
+- **`app_socket_connections`** — gauge số WS client; giảm đột ngột = sự cố realtime.
+- **`db_pool_waiting_connections > 0`** kéo dài = pool cạn kiệt, query xếp hàng → cần tăng pool hoặc tìm query chậm.
+- **`app_cache_operations_total{result}`** — `hit/(hit+miss)` = cache hit rate; `miss` tăng đột biến sau deploy = invalidate quá rộng hoặc TTL ngắn.
+
+### 7.3. PromQL cheat-sheet (dùng trong Grafana Explore hoặc Prometheus UI)
+
+```promql
+# Request rate tổng
+sum(rate(http_server_requests_total[5m]))
+
+# Error rate 5xx
+sum(rate(http_server_requests_total{status=~"5.."}[5m]))
+  / sum(rate(http_server_requests_total[5m]))
+
+# Latency P95
+histogram_quantile(0.95,
+  sum(rate(http_server_request_duration_seconds_bucket[5m])) by (le))
+
+# Queue backlog theo queue
+sum by (queue) (app_queue_jobs{state="waiting"})
+
+# Queue failure ratio (failed / tổng)
+sum by (queue) (app_queue_jobs{state="failed"})
+  / sum by (queue) (app_queue_jobs)
+
+# Notification fan-out rate theo type
+sum by (type) (rate(app_notifications_created_total{channel="in_app"}[5m]))
+
+# Cache hit rate %
+sum(rate(app_cache_operations_total{result="hit"}[5m]))
+  / (sum(rate(app_cache_operations_total{result="hit"}[5m]))
+   + sum(rate(app_cache_operations_total{result="miss"}[5m]))) * 100
+
+# Postgres: deadlocks & temp files (phải > 0 mới đáng lo)
+sum(rate(pg_stat_database_deadlocks[5m]))
+sum(rate(pg_stat_database_temp_files[5m]))
+
+# Postgres: connections vs max
+sum(pg_stat_activity_count) / max(pg_settings_max_connections)
+
+# Postgres: buffer cache hit ratio (lý tưởng > 0.99)
+sum(rate(pg_stat_database_blks_hit[5m]))
+  / (sum(rate(pg_stat_database_blks_hit[5m])) + sum(rate(pg_stat_database_blks_read[5m])))
+
+# Redis: keyspace hit rate, memory, evictions
+redis_keyspace_hits_total / (redis_keyspace_hits_total + redis_keyspace_misses_total)
+redis_memory_used_bytes / redis_memory_max_bytes
+rate(redis_evicted_keys_total[5m])
+```
+
+### 7.4. Ngưỡng tham khảo (gợi ý alert)
+
+| Chỉ số | Ngưỡng cảnh báo | Hành động |
+|---|---|---|
+| `app_queue_jobs{state="failed"}` | > 0 kéo dài | Mở Bull Board → xem `failedReason` → retry sau khi fix |
+| `app_queue_jobs{state="waiting"}` | tăng đều không giảm | Worker chậm/quá tải; kiểm tra processor logs |
+| `db_pool_waiting_connections` | > 0 trong 5 phút | Pool cạn — kiểm tra query chậm, tăng `DB_POOL_SIZE` |
+| Buffer cache hit ratio | < 0.99 | Postgres thiếu RAM / shared_buffers nhỏ |
+| `pg_stat_database_deadlocks` rate | > 0 | Review transaction order trong code |
+| HTTP 5xx rate | > 1% | Xem dashboard Errors + Loki error logs |
+| P95 latency | > 1s | Xem Top Slowest Endpoints |
+| `redis_memory_used_bytes / max` | > 0.9 | Kiểm tra keyspace, TTL, eviction policy |
+| `app_socket_connections` | = 0 khi có user | WS gateway lỗi — xem logs `MainGateway` |
+
+### 7.5. Checklist vận hành hằng ngày
+
+1. Grafana → **Queue Metrics**: failed/waiting có bất thường không?
+2. Bull Board `/queues-ui`: dọn failed jobs định kỳ (clean theo retention).
+3. Grafana → **Database Metrics**: deadlocks, cache hit ratio, pool waiting.
+4. Grafana → **Pino Logs**: lọc `level="error"` 24h qua.
+5. Grafana → **Business Metrics**: notification rate đột biến? (có thể do fan-out bài mới publish — bình thường) hay socket connections tụt?
+
+---
+
+## 8. Xử lý sự cố thường gặp (Troubleshooting)
 
 ### Dashboard trên Grafana hiển thị "No data"
 1. **Kiểm tra cờ ENABLE_METRICS**: Đảm bảo biến `ENABLE_METRICS=true` trong file `.env.dev` hoặc biến môi trường của container `api`.
-2. **Kiểm tra Prometheus Target**: Mở `http://localhost:9090/targets` và kiểm tra endpoint `nestjs-api` có trạng thái `UP` không.
+2. **Kiểm tra Prometheus Target**: Mở `http://localhost:9090/targets` — có 3 targets: `nestjs-api`, `redis`, `postgres`. Nếu `postgres` DOWN, kiểm tra `docker logs <postgres-exporter>` và biến `DB_USERNAME/DB_PASSWORD/DB_DATABASE`.
 3. **Kiểm tra định dạng Log**: Alloy chỉ parse được JSON logs. Đảm bảo container `api` có `LOG_FORMAT=json`.
 4. **Kiểm tra quyền truy cập Docker Socket**: Trên Linux, đảm bảo user chạy container Alloy có quyền đọc `/var/run/docker.sock`.
 

@@ -20,7 +20,7 @@ Or use cookie-based auth with CSRF token.
 
 ## 1. Authentication
 
-### POST /auth/sign-up
+### POST /api/v1/auth/sign-up
 
 Register new user.
 
@@ -58,7 +58,7 @@ Register new user.
 
 **Auth:** Public
 
-### POST /auth/sign-in
+### POST /api/v1/auth/sign-in
 
 Sign in with email/password.
 
@@ -83,7 +83,7 @@ Sign in with email/password.
 
 **Auth:** Public
 
-### POST /auth/refresh
+### POST /api/v1/auth/refresh
 
 Refresh access token.
 
@@ -107,7 +107,7 @@ Refresh access token.
 
 **Auth:** Public (refresh token)
 
-### POST /auth/logout
+### POST /api/v1/auth/logout
 
 Logout and revoke refresh token.
 
@@ -128,7 +128,7 @@ Logout and revoke refresh token.
 
 **Auth:** Public (refresh token)
 
-### GET /auth/csrf-token
+### GET /api/v1/auth/csrf-token
 
 Get CSRF token for cookie-based auth.
 
@@ -144,7 +144,7 @@ Get CSRF token for cookie-based auth.
 
 **Auth:** Public
 
-### GET /auth/google
+### GET /api/v1/auth/google
 
 Initiate Google OAuth flow.
 
@@ -154,7 +154,7 @@ Initiate Google OAuth flow.
 
 **Feature Flag:** `ENABLE_GOOGLE_OAUTH=true`
 
-### GET /auth/google/callback
+### GET /api/v1/auth/google/callback
 
 Handle Google OAuth callback.
 
@@ -166,7 +166,7 @@ Handle Google OAuth callback.
 
 **Feature Flag:** `ENABLE_GOOGLE_OAUTH=true`
 
-### POST /auth/password-reset/request
+### POST /api/v1/auth/password-reset/request
 
 Request password reset.
 
@@ -189,7 +189,7 @@ Request password reset.
 
 **Feature Flag:** `ENABLE_ACCOUNT_EMAIL_FLOWS=true`
 
-### POST /auth/password-reset/confirm
+### POST /api/v1/auth/password-reset/confirm
 
 Confirm password reset with token.
 
@@ -213,7 +213,7 @@ Confirm password reset with token.
 
 **Feature Flag:** `ENABLE_ACCOUNT_EMAIL_FLOWS=true`
 
-### POST /auth/email-verification/request
+### POST /api/v1/auth/email-verification/request
 
 Request email verification.
 
@@ -236,7 +236,7 @@ Request email verification.
 
 **Feature Flag:** `ENABLE_ACCOUNT_EMAIL_FLOWS=true`
 
-### POST /auth/email-verification/confirm
+### POST /api/v1/auth/email-verification/confirm
 
 Verify email with token.
 
@@ -261,7 +261,7 @@ Verify email with token.
 
 ## 2. Users
 
-### GET /users
+### GET /api/v1/admin/users
 
 List all users (Admin only).
 
@@ -301,7 +301,7 @@ List all users (Admin only).
 
 **Auth:** Admin
 
-### POST /users
+### POST /api/v1/admin/users
 
 Create new user (Admin only).
 
@@ -338,7 +338,7 @@ Create new user (Admin only).
 
 **Auth:** Admin
 
-### GET /users/me
+### GET /api/v1/users/me
 
 Get current user profile.
 
@@ -364,7 +364,7 @@ Get current user profile.
 
 **Auth:** User
 
-### GET /users/:id
+### GET /api/v1/users/:id
 
 Get user by ID (Admin or owner).
 
@@ -388,7 +388,7 @@ Get user by ID (Admin or owner).
 
 **Auth:** Admin or Owner
 
-### PATCH /users/:id
+### PATCH /api/v1/users/:id
 
 Update user (Admin or owner).
 
@@ -428,7 +428,7 @@ Update user (Admin or owner).
 
 **Auth:** Admin or Owner
 
-### DELETE /users/:id
+### DELETE /api/v1/admin/users/:id
 
 Delete user (Admin only, soft delete).
 
@@ -436,7 +436,7 @@ Delete user (Admin only, soft delete).
 
 **Auth:** Admin
 
-### POST /users/student-cards
+### POST /api/v1/admin/users/student-cards
 
 Upload student card (stub, returns 501).
 
@@ -446,7 +446,7 @@ Upload student card (stub, returns 501).
 
 ## 3. User Roles
 
-### GET /user-roles
+### GET /api/v1/admin/user-roles
 
 List all roles (Admin only).
 
@@ -473,7 +473,7 @@ List all roles (Admin only).
 
 **Auth:** Admin
 
-### POST /user-roles
+### POST /api/v1/admin/user-roles
 
 Create new role (Admin only).
 
@@ -500,7 +500,7 @@ Create new role (Admin only).
 
 **Auth:** Admin
 
-### GET /user-roles/:id
+### GET /api/v1/admin/user-roles/:id
 
 Get role by ID (Admin only).
 
@@ -518,7 +518,7 @@ Get role by ID (Admin only).
 
 **Auth:** Admin
 
-### PATCH /user-roles/:id
+### PATCH /api/v1/admin/user-roles/:id
 
 Update role (Admin only).
 
@@ -544,7 +544,7 @@ Update role (Admin only).
 
 **Auth:** Admin
 
-### DELETE /user-roles/:id
+### DELETE /api/v1/admin/user-roles/:id
 
 Delete role (Admin only).
 
@@ -554,7 +554,7 @@ Delete role (Admin only).
 
 ## 4. Topics (Feature Flag)
 
-### GET /topics
+### GET /api/v1/topics
 
 List topics.
 
@@ -581,7 +581,7 @@ List topics.
 
 **Feature Flag:** `ENABLE_TOPICS=true`
 
-### POST /topics
+### POST /api/v1/admin/topics
 
 Create topic.
 
@@ -610,7 +610,7 @@ Create topic.
 
 **Feature Flag:** `ENABLE_TOPICS=true`
 
-### GET /topics/:id
+### GET /api/v1/topics/:id
 
 Get topic by ID.
 
@@ -631,7 +631,7 @@ Get topic by ID.
 
 **Feature Flag:** `ENABLE_TOPICS=true`
 
-### PATCH /topics/:id
+### PATCH /api/v1/admin/topics/:id
 
 Update topic.
 
@@ -659,7 +659,7 @@ Update topic.
 
 **Feature Flag:** `ENABLE_TOPICS=true`
 
-### DELETE /topics/:id
+### DELETE /api/v1/admin/topics/:id
 
 Delete topic.
 
@@ -671,7 +671,7 @@ Delete topic.
 
 ## 5. Collections (Feature Flag)
 
-### GET /collections
+### GET /api/v1/collections
 
 List collections.
 
@@ -699,7 +699,7 @@ List collections.
 
 **Feature Flag:** `ENABLE_COLLECTIONS=true`
 
-### POST /collections
+### POST /api/v1/collections
 
 Create collection.
 
@@ -727,7 +727,7 @@ Create collection.
 
 **Feature Flag:** `ENABLE_COLLECTIONS=true`
 
-### GET /collections/:id
+### GET /api/v1/collections/:id
 
 Get collection by ID.
 
@@ -748,7 +748,7 @@ Get collection by ID.
 
 **Feature Flag:** `ENABLE_COLLECTIONS=true`
 
-### PATCH /collections/:id
+### PATCH /api/v1/collections/:id
 
 Update collection.
 
@@ -764,7 +764,7 @@ Update collection.
 
 **Feature Flag:** `ENABLE_COLLECTIONS=true`
 
-### DELETE /collections/:id
+### DELETE /api/v1/collections/:id
 
 Delete collection.
 
@@ -776,7 +776,7 @@ Delete collection.
 
 ## 6. Flash Cards (Feature Flag)
 
-### GET /flash-cards
+### GET /api/v1/flash-cards
 
 List flash cards.
 
@@ -804,7 +804,7 @@ List flash cards.
 
 **Feature Flag:** `ENABLE_FLASH_CARDS=true`
 
-### POST /flash-cards
+### POST /api/v1/flash-cards
 
 Create flash card.
 
@@ -834,7 +834,7 @@ Create flash card.
 
 **Feature Flag:** `ENABLE_FLASH_CARDS=true`
 
-### GET /flash-cards/:id
+### GET /api/v1/flash-cards/:id
 
 Get flash card by ID.
 
@@ -854,7 +854,7 @@ Get flash card by ID.
 
 **Feature Flag:** `ENABLE_FLASH_CARDS=true`
 
-### PATCH /flash-cards/:id
+### PATCH /api/v1/flash-cards/:id
 
 Update flash card.
 
@@ -870,7 +870,7 @@ Update flash card.
 
 **Feature Flag:** `ENABLE_FLASH_CARDS=true`
 
-### DELETE /flash-cards/:id
+### DELETE /api/v1/flash-cards/:id
 
 Delete flash card.
 
@@ -882,7 +882,7 @@ Delete flash card.
 
 ## 7. Flash Cards State (Feature Flag)
 
-### GET /flash-cards-state
+### GET /api/v1/flash-cards-state
 
 List flash cards with state.
 
@@ -908,7 +908,7 @@ List flash cards with state.
 
 **Feature Flag:** `ENABLE_FLASH_CARD_STATES=true`
 
-### POST /flash-cards-state
+### POST /api/v1/flash-cards-state
 
 Create draft flash card.
 
@@ -936,7 +936,7 @@ Create draft flash card.
 
 **Feature Flag:** `ENABLE_FLASH_CARD_STATES=true`
 
-### POST /flash-cards-state/:id/submit
+### POST /api/v1/flash-cards-state/:id/submit
 
 Submit for review.
 
@@ -955,7 +955,7 @@ Submit for review.
 
 **Feature Flag:** `ENABLE_FLASH_CARD_STATES=true`
 
-### POST /flash-cards-state/:id/approve
+### POST /api/v1/flash-cards-state/:id/approve
 
 Approve flash card.
 
@@ -981,7 +981,7 @@ Approve flash card.
 
 **Feature Flag:** `ENABLE_FLASH_CARD_STATES=true`
 
-### POST /flash-cards-state/:id/reject
+### POST /api/v1/flash-cards-state/:id/reject
 
 Reject flash card.
 
@@ -1007,7 +1007,7 @@ Reject flash card.
 
 **Feature Flag:** `ENABLE_FLASH_CARD_STATES=true`
 
-### POST /flash-cards-state/:id/publish
+### POST /api/v1/flash-cards-state/:id/publish
 
 Publish flash card.
 
@@ -1026,7 +1026,7 @@ Publish flash card.
 
 **Feature Flag:** `ENABLE_FLASH_CARD_STATES=true`
 
-### GET /flash-cards-state/:id/transitions
+### GET /api/v1/flash-cards-state/:id/transitions
 
 Get transition history.
 
@@ -1052,7 +1052,7 @@ Get transition history.
 
 **Feature Flag:** `ENABLE_FLASH_CARD_STATES=true`
 
-### GET /flash-cards-state/:id/allowed-transitions
+### GET /api/v1/flash-cards-state/:id/allowed-transitions
 
 Get allowed state transitions.
 
@@ -1073,7 +1073,7 @@ Get allowed state transitions.
 
 ## 8. Comments (Feature Flag)
 
-### POST /comments/posts/:postId
+### POST /api/v1/comments/posts/:postId
 
 Create root comment.
 
@@ -1102,7 +1102,7 @@ Create root comment.
 
 **Feature Flag:** `ENABLE_COMMENTS=true`
 
-### POST /comments/:commentId/replies
+### POST /api/v1/comments/:commentId/replies
 
 Create reply to comment.
 
@@ -1130,7 +1130,7 @@ Create reply to comment.
 
 **Feature Flag:** `ENABLE_COMMENTS=true`
 
-### GET /comments/posts/:postId/tree
+### GET /api/v1/comments/posts/:postId/tree
 
 Get comment tree.
 
@@ -1163,7 +1163,7 @@ Get comment tree.
 
 **Feature Flag:** `ENABLE_COMMENTS=true`
 
-### GET /comments/:id/ancestors
+### GET /api/v1/comments/:id/ancestors
 
 Get ancestor comments.
 
@@ -1185,7 +1185,7 @@ Get ancestor comments.
 
 **Feature Flag:** `ENABLE_COMMENTS=true`
 
-### GET /comments/:id/descendants
+### GET /api/v1/comments/:id/descendants
 
 Get descendant comments.
 
@@ -1212,7 +1212,7 @@ Get descendant comments.
 
 **Feature Flag:** `ENABLE_COMMENTS=true`
 
-### PATCH /comments/:id
+### PATCH /api/v1/comments/:id
 
 Update comment.
 
@@ -1235,7 +1235,7 @@ Update comment.
 
 **Feature Flag:** `ENABLE_COMMENTS=true`
 
-### DELETE /comments/:id
+### DELETE /api/v1/comments/:id
 
 Delete comment.
 
@@ -1247,7 +1247,7 @@ Delete comment.
 
 ## 9. Check-in (Feature Flag)
 
-### POST /checkin
+### POST /api/v1/checkin
 
 Daily check-in.
 
@@ -1268,7 +1268,7 @@ Daily check-in.
 
 **Feature Flag:** `ENABLE_CHECKIN=true`
 
-### GET /checkin/history
+### GET /api/v1/checkin/history
 
 Get check-in history.
 
@@ -1293,7 +1293,7 @@ Get check-in history.
 
 **Feature Flag:** `ENABLE_CHECKIN=true`
 
-### GET /checkin/stats
+### GET /api/v1/checkin/stats
 
 Get check-in statistics.
 
@@ -1314,7 +1314,7 @@ Get check-in statistics.
 
 **Feature Flag:** `ENABLE_CHECKIN=true`
 
-### GET /checkin/status
+### GET /api/v1/checkin/status
 
 Get today's check-in status.
 
@@ -1335,7 +1335,7 @@ Get today's check-in status.
 
 ## 10. Media
 
-### POST /media/upload
+### POST /api/v1/media/upload
 
 Upload file.
 
@@ -1359,7 +1359,7 @@ Upload file.
 
 **Auth:** User
 
-### GET /media/:id
+### GET /api/v1/media/:id
 
 Get file metadata.
 
@@ -1379,7 +1379,7 @@ Get file metadata.
 
 **Auth:** Owner or Admin
 
-### GET /media/:id/download
+### GET /api/v1/media/:id/download
 
 Get presigned download URL.
 
@@ -1396,7 +1396,7 @@ Get presigned download URL.
 
 **Auth:** Owner or Admin
 
-### DELETE /media/:id
+### DELETE /api/v1/media/:id
 
 Delete file.
 
@@ -1406,7 +1406,7 @@ Delete file.
 
 ## 11. Queue
 
-### GET /queues/:name/status
+### GET /api/v1/admin/queues/:name/status
 
 Get queue statistics.
 
@@ -1431,7 +1431,7 @@ Get queue statistics.
 
 **Auth:** Admin or Internal
 
-### GET /queues/:name/jobs/:jobId
+### GET /api/v1/admin/queues/:name/jobs/:jobId
 
 Get job details.
 
@@ -1455,9 +1455,19 @@ Get job details.
 
 **Auth:** Admin or Internal
 
+### Bull Board UI — `/queues-ui`
+
+Dashboard trực quan cho BullMQ (không qua `/api/v1` prefix): danh sách job theo trạng thái (waiting/active/completed/failed/delayed), retry, xóa, clean, pause/resume queue, job logs, metrics.
+
+- **URL:** `http://localhost:3000/queues-ui`
+- **Queues hiển thị:** `email-queue`, `image-queue`, `notification-queue`, `content-source-queue`
+- **Auth:** yêu cầu admin — chấp nhận cookie `access_token` (dùng chung với admin UI vì cookie scope theo domain `localhost`, không theo port) hoặc `Authorization: Bearer <admin_token>`. Truy cập chưa login → `401`; user không phải Admin → `403`.
+
+> Hướng dẫn cài đặt, cấu hình và sử dụng chi tiết: [Background Jobs — Bull Board Dashboard](../03-CHUC-NANG/background-jobs.md#bull-board-dashboard-ui-giám-sát-queue).
+
 ## 12. Audit
 
-### GET /audit/events
+### GET /api/v1/admin/audit/events
 
 Filter audit events (Admin only).
 
@@ -1491,7 +1501,7 @@ Filter audit events (Admin only).
 
 **Auth:** Admin
 
-### GET /audit/user/:userId
+### GET /api/v1/admin/audit/user/:userId
 
 Get audit events for specific user.
 
@@ -1505,7 +1515,7 @@ Get audit events for specific user.
 
 **Auth:** Admin
 
-### GET /audit/resource/:resourceType/:resourceId
+### GET /api/v1/admin/audit/resource/:resourceType/:resourceId
 
 Get audit events for specific resource.
 
@@ -1521,7 +1531,7 @@ Get audit events for specific resource.
 
 ## 13. Health & Metrics
 
-### GET /
+### GET /api/v1
 
 Welcome message.
 
@@ -1596,24 +1606,437 @@ Readiness check (PostgreSQL + Redis).
 
 ### GET /metrics
 
-Prometheus metrics (text format).
+Prometheus metrics (text format). Các metric families:
 
-**Auth:** Private (network restricted)
+| Metric | Type | Ý nghĩa |
+|---|---|---|
+| `http_server_requests_total` / `http_server_request_duration_seconds` | counter / histogram | HTTP requests theo method/path/status |
+| `app_cache_operations_total` | counter | Cache lookups theo namespace + result (hit/miss/bypass/error) |
+| `app_queue_jobs` | gauge | Job counts theo queue (`email-queue`, `image-queue`, `notification-queue`, `content-source-queue`) × state |
+| `app_notifications_created_total` | counter | Notifications tạo theo `type` + `channel` (in_app/email) |
+| `app_notifications_read_total` | counter | Notifications đã đọc |
+| `app_socket_connections` | gauge | WebSocket clients đang kết nối |
+| `db_pool_active/idle/max/waiting_connections` | gauge | TypeORM pool metrics |
+
+Metrics phía Postgres server (`pg_stat_*`) và Redis (`redis_*`) đến từ exporters trong monitoring stack. Chi tiết: [Observability — Metrics](../06-OBSERVABILITY/metrics.md).
+
+**Auth:** Private (network restricted — `METRICS_ALLOWED_IPS`)
 
 **Feature Flag:** `ENABLE_METRICS=true`
+
+## 14. Posts (Blog)
+
+Quản lý bài viết blog: author tạo/sửa/submit, admin duyệt/publish/hẹn giờ. Xem luồng đầy đủ tại [workflows.md](../03-CHUC-NANG/workflows.md#2-vòng-đời-bài-viết-post-lifecycle).
+
+### GET /api/v1/posts
+
+Public feed — chỉ trả bài `PUBLISHED`. Cache Redis 30s.
+
+**Auth:** Public
+
+**Query params:** `status` (bị bỏ qua với public), `categoryId`, `tag` (slug), `level`, `authorId`, `search` (full-text), `isFeatured`, `isEditorsChoice`, `sort` (`newest|oldest|popular|trending|submittedAt_asc|submittedAt_desc`, default `newest`), `offset`, `limit` (max 100).
+
+**Response 200:** (`FindAllResponse` — `{ count, items }`)
+```json
+{
+  "count": 42,
+  "items": [
+    {
+      "id": "post-uuid",
+      "title": "Building Scalable Realtime APIs",
+      "slug": "building-scalable-realtime-apis",
+      "excerpt": "...",
+      "coverImage": "https://...",
+      "status": "PUBLISHED",
+      "level": "BASIC",
+      "viewCount": 128,
+      "readingTime": 8,
+      "commentCount": 12,
+      "isFeatured": false,
+      "isEditorsChoice": true,
+      "publishedAt": "2026-01-01T00:00:00.000Z",
+      "author": { "id": "...", "fullName": "...", "avatarUrl": "..." },
+      "category": { "id": "...", "name": "Backend", "slug": "backend", "color": "#3B82F6" },
+      "tags": [{ "id": "...", "name": "NestJS", "slug": "nestjs" }],
+      "created_at": "...",
+      "updated_at": "..."
+    }
+  ]
+}
+```
+
+### GET /api/v1/posts/:slug
+
+Chi tiết bài theo slug (hoặc UUID). Public chỉ thấy `PUBLISHED`; owner/admin xem được mọi status. **Tăng `viewCount`** — dedup Redis `post:view:{postId}:{user|ipHash}` TTL 30 phút. Response cache 15s.
+
+**Auth:** Public
+
+### POST /api/v1/posts
+
+Tạo bài mới ở trạng thái `DRAFT`. `slug` tự sinh từ `title` nếu bỏ trống; `tagNames` tự tạo tag nếu chưa có.
+
+**Auth:** Author/Admin · **Throttle:** 100 req/min
+
+**Body (CreatePostDto):**
+```json
+{
+  "title": "Building Scalable Realtime APIs with NestJS",
+  "slug": "building-scalable-realtime-apis",
+  "content": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "..." }] }] },
+  "excerpt": "Short summary for feeds",
+  "coverImage": "https://...",
+  "categoryId": "category-uuid",
+  "tagIds": ["tag-uuid"],
+  "tagNames": ["NestJS", "Redis"],
+  "level": "BASIC",
+  "metaTitle": "SEO title",
+  "metaDescription": "SEO description"
+}
+```
+
+`content` bắt buộc là TipTap JSON document (`type === "doc"`). `level`: `BASIC | SERIES | LAB | ADVANCED`.
+
+### PATCH /api/v1/posts/:id
+
+Cập nhật bài (owner hoặc admin). Sửa bài `PUBLISHED` tạo revision; sửa bài `PENDING` tự rút về `DRAFT` (`withdrawnFromReview: true`).
+
+**Auth:** Author/Admin (owner)
+
+### DELETE /api/v1/posts/:id · POST /api/v1/posts/:id/restore
+
+Soft-delete / khôi phục bài. **Auth:** Author/Admin
+
+### POST /api/v1/posts/:id/submit · POST /api/v1/posts/:id/archive
+
+Author gửi bài `DRAFT → PENDING` (admin nhận `POST_PENDING` notification) / lưu trữ. **Auth:** Author/Admin
+
+### GET /api/v1/posts/my · GET /api/v1/posts/my/:id
+
+Bài của chính mình (mọi status). **Auth:** Author/Admin
+
+### GET /api/v1/posts/search
+
+Full-text search public. **Auth:** Public
+
+### GET /api/v1/posts/:slug/related
+
+Bài liên quan (cùng category/tag, loại trừ bài hiện tại, cache theo slug). **Auth:** Public
+
+### GET /api/v1/posts/:id/revisions · POST /api/v1/posts/:id/revisions/:version/restore
+
+Lịch sử phiên bản (tối đa `POST_MAX_REVISIONS`, default 50) & khôi phục. **Auth:** owner/Admin
+
+### GET /api/v1/posts/:id/moderation-logs
+
+Lịch sử duyệt: `SUBMITTED`, `APPROVED`, `REJECTED`, `ARCHIVED`, `RESTORED`, `WITHDRAWN`, `PUBLISHED`. **Auth:** owner/Admin
+
+### Preview (bài chưa publish)
+
+- `GET /api/v1/posts/:id/preview` — owner/admin, không tăng viewCount
+- `POST /api/v1/posts/:id/preview-token` → `GET /api/v1/posts/preview/:token` — signed HMAC token cho reviewer
+
+### GET /api/v1/posts/sitemap.xml
+
+SEO sitemap XML. **Auth:** Public
+
+### POST /api/v1/posts/:id/reactions · GET /api/v1/posts/:id/reactions/me · GET /api/v1/posts/:id/reactions/count
+
+Reaction (like) bài viết. **Auth:** Auth cho POST/me
+
+## 15. Admin Posts
+
+Moderation queue — tất cả dưới `/api/v1/admin/posts`, **Admin only**.
+
+| Method | Endpoint | Mô tả |
+|--------|----------|-------|
+| GET | `/api/v1/admin/posts` | List tất cả bài mọi status (phân trang, filter status/author/search) |
+| GET | `/api/v1/admin/posts/pending-count` | Số bài `PENDING` chờ duyệt (badge dashboard) |
+| POST | `/api/v1/admin/posts/:id/publish` | Publish trực tiếp → author nhận `POST_APPROVED` + fan-out |
+| POST | `/api/v1/admin/posts/:id/approve` | Duyệt `PENDING → PUBLISHED` |
+| POST | `/api/v1/admin/posts/:id/reject` | Từ chối — **body:** `{ "reason": "..." }` (5–1000 ký tự, gửi cho author) |
+| POST | `/api/v1/admin/posts/:id/schedule` | Hẹn giờ — **body:** `{ "scheduledAt": "2026-12-31T10:00:00.000Z" }` |
+| POST | `/api/v1/admin/posts/:id/cancel-schedule` | Hủy lịch hẹn |
+
+`publish`/`approve` đều gọi `notifyAfterApprove()` (in-app + email `POST_APPROVED`) rồi enqueue `post-published-fanout` job.
+
+## 16. Categories & Tags
+
+### GET /api/v1/categories · GET /api/v1/categories/:slug
+
+List/chi tiết category (public). **Auth:** Public
+
+**Admin (Admin only):**
+
+| Method | Endpoint | Body |
+|--------|----------|------|
+| POST | `/api/v1/admin/categories` | `{ "name", "slug"?, "description"?, "color"?, "icon"? }` |
+| PATCH | `/api/v1/admin/categories/:id` | Partial update |
+| DELETE | `/api/v1/admin/categories/:id` | Xóa |
+
+### GET /api/v1/tags · GET /api/v1/tags/popular · GET /api/v1/tags/:slug · POST /api/v1/tags
+
+Tags public + author tạo tag (`{ "name", "slug"? }`). **Auth:** GET public, POST Auth.
+
+**Admin (Admin only):** `PATCH /api/v1/admin/tags/:id`, `DELETE /api/v1/admin/tags/:id`.
+
+### Follows & Subscribes (notification targeting)
+
+| Method | Endpoint | Mô tả |
+|--------|----------|-------|
+| POST/DELETE | `/api/v1/users/:id/follow` | Follow/unfollow user |
+| GET | `/api/v1/users/:id/is-following`, `/api/v1/users/:id/followers`, `/api/v1/users/me/following` | Trạng thái & lists |
+| POST/DELETE | `/api/v1/categories/:id/follow` | Follow category (nhận `NEW_POST_IN_CATEGORY`) |
+| POST/DELETE | `/api/v1/categories/:id/subscribe` | Alias của follow |
+| GET | `/api/v1/categories/:id/is-following`, `/is-subscribed`, `/api/v1/users/me/followed-categories` | Trạng thái |
+
+## 17. Notifications
+
+Hộp thư thông báo in-app + preferences + unsubscribe. Chi tiết fan-out xem [workflows.md](../03-CHUC-NANG/workflows.md) mục 3 (Comment fan-out) & 4 (Realtime).
+
+### GET /api/v1/notifications
+
+Danh sách thông báo. **Auth:** Auth · **Query:** `isRead` (bool), `offset`, `limit` (max 100, default 20).
+
+**Response item (NotificationResponseDto):**
+```json
+{
+  "id": "notif-uuid",
+  "type": "NEW_COMMENT",
+  "title": "Bình luận mới",
+  "message": "...",
+  "data": { "postId": "...", "postSlug": "...", "commentId": "..." },
+  "isRead": false,
+  "actor": { "id": "...", "fullName": "...", "avatarUrl": "..." },
+  "created_at": "..."
+}
+```
+
+Realtime: mỗi notification mới emit `new_notification` tới room `user:{id}` (Socket.io).
+
+### GET /api/v1/notifications/unread-count
+
+Badge count — cache Redis ngắn TTL, invalidate khi đọc/xóa.
+
+### PATCH /api/v1/notifications/{id}/read · PATCH /api/v1/notifications/read-all · DELETE /api/v1/notifications/{id}
+
+Quản lý trạng thái/xóa. **Auth:** Auth
+
+### GET/PATCH /api/v1/notifications/preferences
+
+Preferences per `NotificationType`. **PATCH body:** `{ "type": "NEW_COMMENT", "inAppEnabled": true, "emailEnabled": false }`. Lưu ý: `POST_APPROVED`/`POST_REJECTED` không cho tắt in-app.
+
+### GET/POST /api/v1/notifications/unsubscribe?token=...
+
+Public unsubscribe email bằng HMAC token (từ footer email) — set `emailEnabled=false`.
+
+**Các type:** `NEW_COMMENT`, `REPLY`, `MENTION`, `NEW_POST_FROM_FOLLOWING`, `NEW_POST_IN_CATEGORY`, `POST_PENDING`, `POST_APPROVED`, `POST_REJECTED`, `SYSTEM`, `NEW_MESSAGE`.
+
+## 18. Settings & Misc
+
+### GET /api/v1/settings · GET /api/v1/settings/:key
+
+Đọc settings public (`isPublic=true`). **Auth:** Public
+
+### PUT /api/v1/admin/settings/:key
+
+Cập nhật setting — **body:** `{ "value": any, "description"?, "isPublic"? }`. **Auth:** Admin only
+
+### GET /api/v1/admin/manifest
+
+Manifest modules hỗ trợ bởi API (cho Admin UI render menu). **Auth:** Admin
+
+## 19. Series
+
+Nhóm bài viết thành series (ví dụ: "Kubernetes từ Zero đến Pro"). Tác giả sắp xếp bài theo `order`; reader xem prev/next khi đọc.
+
+### GET /api/v1/series
+
+**Auth:** Public
+
+**Query:** `offset` (default 0), `limit` (default 10)
+
+```json
+{ "items": [ { "id": "...", "title": "...", "slug": "...", "postCount": 5, "author": { "id": "...", "fullName": "..." } } ], "count": 3, "total": 3 }
+```
+
+### GET /api/v1/series/my
+
+**Auth:** Bearer — ADMIN, AUTHOR. Trả danh sách series của user hiện tại.
+
+### GET /api/v1/series/:slug
+
+**Auth:** Public. Series detail kèm danh sách posts đã sắp xếp theo `order`.
+
+```json
+{
+  "id": "9f1c...", "title": "Chinh Phục Kubernetes", "slug": "chinh-phuc-kubernetes",
+  "description": "...", "coverImage": "https://...", "postCount": 2,
+  "author": { "id": "...", "fullName": "Minh", "avatarUrl": "https://..." },
+  "posts": [
+    { "id": "...", "title": "Phần 1: Kiến trúc", "slug": "phan-1-kien-truc", "excerpt": "...", "coverImage": "...", "readingTime": 8, "order": 1, "publishedAt": "2025-01-10T..." }
+  ]
+}
+```
+
+### GET /api/v1/series/:slug/posts/:postSlug
+
+**Auth:** Public. Reading progress — prev/next post trong series (cho nút "Bài trước / Bài tiếp").
+
+```json
+{
+  "series": { "id": "...", "title": "...", "slug": "..." },
+  "currentOrder": 2, "totalPosts": 5,
+  "currentPost": { "title": "...", "slug": "...", "order": 2 },
+  "prevPost": { "title": "Phần 1", "slug": "phan-1" },
+  "nextPost": { "title": "Phần 3", "slug": "phan-3" },
+  "posts": [ "...toàn bộ danh sách..." ]
+}
+```
+
+`404` nếu post không thuộc series.
+
+### POST /api/v1/series
+
+**Auth:** Bearer — ADMIN, AUTHOR. `slug` tự sinh từ title nếu bỏ trống.
+
+```json
+{ "title": "Chinh Phục Kubernetes Từ Zero Đến Pro", "description": "...", "coverImage": "https://..." }
+```
+
+`title`: 3–200 ký tự. `slug`/`description`/`coverImage` optional.
+
+### PATCH /api/v1/series/:id & DELETE /api/v1/series/:id
+
+**Auth:** Bearer — ADMIN, AUTHOR (owner hoặc admin). Body update = partial của create DTO.
+
+### POST /api/v1/series/:id/posts
+
+Thêm post vào series.
+
+```json
+{ "postId": "c3f68744-8d48-43bf-939e-4e6ad9d7e35b", "order": 1 }
+```
+
+`postId` UUID bắt buộc, `order` optional (mặc định thứ tự tiếp theo).
+
+### DELETE /api/v1/series/:id/posts/:postId
+
+Gỡ post khỏi series (không xóa post).
+
+### PATCH /api/v1/series/:id/posts/reorder
+
+Sắp xếp lại toàn bộ posts — body là **mảng UUID theo thứ tự mong muốn**:
+
+```json
+{ "orderedPostIds": ["uuid-1", "uuid-2", "uuid-3"] }
+```
+
+Alias tương đương: `PUT /api/v1/series/:id/reorder`, `PATCH /api/v1/series/:id/reorder` (cả hai nhận `orderedPostIds` hoặc `postIds`).
+
+## 20. Chat (1-on-1)
+
+Chat trực tiếp 1-1 giữa users — REST làm HTTP fallback, realtime chính qua Socket.io (`new_message` tới room `conversation:{id}` + notification `NEW_MESSAGE` cho người nhận).
+
+**Auth:** tất cả endpoint yêu cầu Bearer token.
+
+### GET /api/v1/chat/conversations
+
+Danh sách hội thoại của user hiện tại:
+
+```json
+[
+  {
+    "id": "...", "lastMessageAt": "2025-01-15T10:00:00Z", "createdAt": "...",
+    "otherParticipant": { "id": "...", "fullName": "Lan", "avatarUrl": "..." },
+    "lastMessage": { "id": "...", "content": "Ok bạn", "senderId": "...", "createdAt": "...", "isRead": true },
+    "unreadCount": 2
+  }
+]
+```
+
+### POST /api/v1/chat/conversations
+
+Find-or-create hội thoại 1-1 với user khác (gọi lại không tạo trùng):
+
+```json
+{ "participantId": "c3f68744-8d48-43bf-939e-4e6ad9d7e35b" }
+```
+
+### GET /api/v1/chat/conversations/:id/messages
+
+**Query:** `offset` (0), `limit` (1–100, default 50). Trả messages **mới nhất trước** từ DB nhưng response `items` đảo về chronological (cũ → mới).
+
+```json
+{ "items": [ { "id": "...", "conversationId": "...", "content": "...", "isRead": false, "createdAt": "...", "sender": { "id": "...", "fullName": "...", "avatarUrl": "..." } } ], "total": 120 }
+```
+
+### POST /api/v1/chat/conversations/:id/messages
+
+**Throttle:** 30 req/phút. HTTP fallback — cách chính là emit qua Socket.io.
+
+```json
+{ "content": "Hello! I have a question about your post." }
+```
+
+`content` ≤ 5000 ký tự. Response: message entity; đồng thời emit `new_message` realtime + tạo notification `NEW_MESSAGE` cho participant còn lại (preview 60 ký tự).
+
+### PATCH /api/v1/chat/conversations/:id/read
+
+Đánh dấu tất cả messages trong conversation là đã đọc → `{ "success": true }`.
+
+## 21. Dashboard & Authors
+
+### GET /api/v1/dashboard/stats
+
+**Auth:** Bearer — ADMIN, AUTHOR. Cache Redis 30s.
+
+- **ADMIN** → global stats:
+
+```json
+{ "totalUsers": 120, "totalPosts": 340, "publishedPosts": 280, "pendingPosts": 12, "draftPosts": 48, "totalCategories": 8, "totalTags": 45, "totalViews": 152000, "totalComments": 3200, "totalReactions": 8900 }
+```
+
+- **AUTHOR** → stats của riêng mình (không có `totalUsers`/`totalCategories`/`totalTags`).
+
+### GET /api/v1/dashboard/top-posts
+
+**Auth:** Bearer — ADMIN, AUTHOR. **Query:** `limit` (default 5).
+
+Trả top posts `PUBLISHED` theo `viewCount` desc, kèm `author` + `category`.
+
+### GET /api/v1/authors/:identifier
+
+**Auth:** Public. `identifier` = author UUID **hoặc** username.
+
+**Query:** `offset` (0), `limit` (10) — phân trang danh sách bài `PUBLISHED` của tác giả.
+
+```json
+{
+  "author": {
+    "id": "...", "username": "minh-dev", "first_name": "Minh", "last_name": "Nguyen",
+    "fullName": "Minh Nguyen", "avatar": "https://...", "bio": "...", "headline": "...",
+    "socialLinks": {}, "postCount": 24
+  },
+  "posts": { "items": [ "..." ], "count": 10 }
+}
+```
+
+`limit` bị clamp về 1–50; chỉ trả posts `PUBLISHED` của tác giả active.
 
 ## Rate Limiting
 
 | Endpoint | Limit | Per |
 |----------|-------|-----|
-| `/auth/sign-up` | 5/hour | IP |
-| `/auth/sign-in` | 10/minute | IP |
-| `/auth/refresh` | 20/minute | Token |
+| `/api/v1/auth/sign-up` | 5/hour | IP |
+| `/api/v1/auth/sign-in` | 10/minute | IP |
+| `/api/v1/auth/refresh` | 20/minute | Token |
 | Public endpoints | 100/minute | IP |
 | Authenticated endpoints | 1000/minute | User |
 
 ## Tài liệu liên quan
 
 - [API Overview](README.md)
+- [Endpoint Index](endpoint-index.md) — index đầy đủ mọi endpoint generate từ OpenAPI
+- [Workflows](../03-CHUC-NANG/workflows.md) — luồng nghiệp vụ đầu-cuối
 - [Response Contract](response-contract.md)
 - [Swagger & Postman](swagger-postman.md)

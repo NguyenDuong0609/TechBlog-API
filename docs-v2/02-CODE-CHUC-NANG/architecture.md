@@ -243,7 +243,7 @@ sequenceDiagram
     participant Database
     participant JWT
     
-    Client->>AuthController: POST /auth/sign-in
+    Client->>AuthController: POST /api/v1/auth/sign-in
     AuthController->>AuthService: signIn(dto)
     AuthService->>UsersService: findByEmail(email)
     UsersService->>Database: SELECT * FROM users
@@ -267,7 +267,7 @@ sequenceDiagram
     participant S3
     participant Database
     
-    Client->>MediaController: POST /media/upload (file)
+    Client->>MediaController: POST /api/v1/media/upload (file)
     MediaController->>MediaController: Validate file
     MediaController->>MediaService: upload(file)
     MediaService->>MediaService: Generate S3 key

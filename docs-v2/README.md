@@ -24,10 +24,13 @@ docs-v2/
 │   ├── user-management.md               # Quản lý người dùng
 │   ├── file-upload.md                   # Tải tệp lên
 │   ├── background-jobs.md               # Tác vụ nền
-│   └── domain-modules.md                # Module domain mẫu
+│   ├── realtime.md                      # Realtime Socket.io (rooms, events, test Postman/UI)
+│   ├── domain-modules.md                # Module domain mẫu
+│   └── workflows.md                     # Luồng hoạt động đầu-cuối
 ├── 04-API/                              # Tài liệu API
 │   ├── README.md                        # Tổng quan API
 │   ├── api-reference.md                 # Danh sách API đầy đủ
+│   ├── endpoint-index.md                # Index 170 endpoints (generate từ OpenAPI)
 │   ├── response-contract.md             # Contract response
 │   └── swagger-postman.md               # Swagger & Postman
 ├── 05-CAU-HINH/                         # Cấu hình

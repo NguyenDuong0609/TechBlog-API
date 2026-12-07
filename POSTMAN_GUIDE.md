@@ -63,7 +63,7 @@ $env:BOOTSTRAP_ADMIN_EMAIL="admin@example.com"; $env:BOOTSTRAP_ADMIN_PASSWORD="E
 ```
 
 ### 🔹 Cách 3: Đăng ký Sign-Up qua Postman rồi gán quyền Admin qua SQL
-1. Chạy request **`POST /auth/sign-up`** trên Postman với thông tin tài khoản bạn muốn làm Admin:
+1. Chạy request **`POST /api/v1/auth/sign-up`** trên Postman với thông tin tài khoản bạn muốn làm Admin:
    ```json
    {
      "first_name": "System",
@@ -120,28 +120,115 @@ ON CONFLICT (email) DO UPDATE SET
 
 ---
 
-## 3. Thứ Tự Test Khuyến Nghị (Step-by-Step Flow)
+## 3. Thứ Tự Test Khuyến Nghị theo 3 Luồng (Public / Client / Author / Admin)
+
+Collection được nhóm theo audience — mỗi folder Postman tương ứng một vai trò:
+
+| Folder Postman | Vai trò | Token cần |
+|---|---|---|
+| `Public` | Khách truy cập, không cần đăng nhập | Không |
+| `Client (User)` | User đã đăng nhập | `access_token` |
+| `Author` | Tác giả nội dung | `access_token` (role Author) |
+| `Admin` | Quản trị viên | `admin_access_token` |
+| `Auth & Account` | Đăng nhập / đăng ký / 2FA / OAuth | — |
+| `Features` / `System` | Module feature-flag, health/metrics | Tuỳ endpoint |
+
+> **Mẹo**: chạy `Auth & Account → Sign In & Sign Up → sign-in` trước — script tự lưu `access_token`/`refresh_token`. Đăng nhập bằng **admin_email** sẽ tự set thêm `admin_access_token` cho các request Admin.
+
+### 3.1. Luồng CLIENT (User thường) — test độc lập
+
+```mermaid
+flowchart LR
+    A["1. Auth: sign-up → sign-in"] --> B["2. Public: đọc feed, bài viết, comments"]
+    B --> C["3. Social: react, follow author/category, comment"]
+    C --> D["4. Notifications: inbox, read, preferences"]
+    D --> E["5. Chat 1-1 + Media upload"]
+```
+
+| Bước | Folder Postman | Request gợi ý |
+|---|---|---|
+| 1 | `Auth & Account > Sign In & Sign Up` | `POST /auth/sign-up` → `POST /auth/sign-in` |
+| 2 | `Public > Blog > Posts > Feed` | `GET /posts` → lấy `slug` từ response |
+| 3 | `Public > Blog > Posts > By Slug / ID` | `GET /posts/{slug}` → `GET /posts/{slug}/related` |
+| 4 | `Public > Blog > Comments > Read` | `GET /comments/posts/{postId}/tree` |
+| 5 | `Public > Blog > Categories & Tags` | `GET /categories`, `GET /tags/popular` |
+| 6 | `Client (User) > Social > Reactions` | `POST /posts/{id}/reactions` → `GET .../reactions/me` |
+| 7 | `Client (User) > Social > Follows & Subscriptions` | `POST /users/{id}/follow`, `POST /categories/{id}/subscribe` |
+| 8 | `Client (User) > Social > Comments` | `POST /comments/posts/{postId}` → `POST .../replies` |
+| 9 | `Client (User) > Notifications` | `GET /notifications/unread-count` → `PATCH /{id}/read` → `PATCH /preferences` |
+| 10 | `Client (User) > Chat > Conversations` | `POST /chat/conversations` → `POST .../messages` |
+| 11 | `Client (User) > Media` | `POST /media/upload` (cần `s3_enabled` + `enable_file_uploads=true`) |
+
+### 3.2. Luồng AUTHOR — test độc lập
+
+```mermaid
+flowchart LR
+    A["1. Auth: sign-in (tài khoản Author)"] --> B["2. Taxonomy: tạo tag"]
+    B --> C["3. Posts: draft → preview → submit"]
+    C --> D["4. Series: tạo, add posts, reorder"]
+    D --> E["5. Dashboard: stats, top posts"]
+```
+
+| Bước | Folder Postman | Request gợi ý |
+|---|---|---|
+| 1 | `Auth & Account > Sign In & Sign Up` | `POST /auth/sign-in` (author_test@example.com) |
+| 2 | `Author > Taxonomy > Tags` | `POST /tags` tạo tag mới (role Author/Admin). **Lưu ý**: categories do Admin tạo trước (`Admin > Categories`) — bài viết cần `categoryId` có sẵn |
+| 3 | `Author > Posts > Create & Edit` | `POST /posts` (TipTap `content` + `tagNames`) → `PATCH /posts/{id}` |
+| 4 | `Author > Posts > Preview` | `POST /posts/{id}/preview-token` → `GET /posts/{id}/preview` |
+| 5 | `Author > Posts > Revisions` | `GET /posts/{id}/revisions` → `POST .../restore` |
+| 6 | `Author > Posts > Workflow` | `POST /posts/{id}/submit` → chờ admin duyệt |
+| 7 | `Author > Posts > My Posts` | `GET /posts/my`, `GET /posts/my/{id}` |
+| 8 | `Author > Series > Manage` | `POST /series` → `POST /series/{id}/posts` → `PATCH .../reorder` |
+| 9 | `Author > Series > My Series` | `GET /series/my` |
+| 10 | `Author > Dashboard` | `GET /dashboard/stats`, `GET /dashboard/top-posts` |
+
+### 3.3. Luồng ADMIN — test độc lập
+
+```mermaid
+flowchart LR
+    A["1. Auth: sign-in admin"] --> B["2. Users: list, role, status"]
+    B --> C["3. Taxonomy: categories/tags/topics CRUD"]
+    C --> D["4. Posts: pending-count → approve/reject/schedule"]
+    D --> E["5. Comments hide/unhide"]
+    E --> F["6. Settings, Audit, Queues, Content Sources, Permissions"]
+```
+
+| Bước | Folder Postman | Request gợi ý |
+|---|---|---|
+| 1 | `Auth & Account > Sign In & Sign Up` | `POST /auth/sign-in` bằng `admin_email` → auto set `admin_access_token` |
+| 2 | `Admin > Users` | `GET /admin/users` → `PATCH /{id}/role` → `PATCH /{id}/status` |
+| 3 | `Admin > Categories / Tags / Topics` | CRUD đầy đủ (POST/PATCH/DELETE) |
+| 4 | `Admin > Posts` | `GET /admin/posts` → `GET /pending-count` → `approve` / `reject` (cần `reason`) / `schedule` (cần `scheduledAt`) / `publish` / `cancel-schedule` |
+| 5 | `Admin > Comments` | `POST /admin/comments/{id}/hide` → `unhide` |
+| 6 | `Admin > Settings` | `PUT /admin/settings/{key}` |
+| 7 | `Admin > Audit Logs` | `GET /admin/audit/events` (filter `eventType`, `userId`...) |
+| 8 | `Admin > Queues` | `GET /admin/queues/{name}/status` — hoặc mở Bull Board `/queues-ui` |
+| 9 | `Admin > Content Sources` | CRUD sources + `viblo/search`, `import`, `create-draft` |
+| 10 | `Admin > Permissions / User Roles / Manifest` | RBAC configuration |
+
+### 3.4. Luồng E2E xuyên vai trò (khuyến nghị chạy sau cùng)
 
 ```mermaid
 flowchart TD
-    A["1. Sign In / Sign Up (Admin & Author)"] --> B["2. Tạo Categories & Tags"]
-    B --> C["3. Tạo Post Draft & Submit PENDING"]
-    C --> D["4. Admin Approve Post"]
-    D --> E["5. Full-text Search & Xem Post Detail"]
-    E --> F["6. Viết Comment & Reply (Closure Table)"]
-    F --> G["7. Like / React & Follow Tác Giả"]
-    G --> H["8. Kiểm tra Notifications Realtime"]
-    H --> I["9. Tạo Series & Gom Bài Viết"]
-    I --> J["10. Chat 1-on-1 & Đọc Thống Kê Dashboard"]
+    A["CLIENT: sign-up + follow author/category"] --> B["AUTHOR: tạo post → submit"]
+    B --> C["ADMIN: approve/publish bài viết"]
+    C --> D["CLIENT: nhận NEW_POST notification + thấy bài trên Public feed"]
+    D --> E["CLIENT: comment → AUTHOR/Admin nhận NEW_COMMENT"]
+    E --> F["AUTHOR: dashboard stats tăng"]
 ```
+
+**Các sự kiện realtime/notification cần quan sát** (WebSocket tab hoặc `Client > Notifications`):
+- Publish bài → followers nhận `NEW_POST_FROM_FOLLOWING`, subscribers nhận `NEW_POST_IN_CATEGORY` (fan-out qua `notification-queue`)
+- Comment mới → `NEW_COMMENT` / `MENTION` cho author + admins
+- Chat message → `new_message` trong room `conversation:{id}` (client phải `join_conversation` trước)
 
 ---
 
 ## 4. Danh Sách Chi Tiết Toàn Bộ API, Request Data & Sample Response
 
-### 📁 1. Authentication (`/auth`)
+### 📁 1. Authentication (`/api/v1/auth`)
 
-#### `POST /auth/sign-in` (Đăng nhập Author hoặc Admin)
+#### `POST /api/v1/auth/sign-in` (Đăng nhập Author hoặc Admin)
 - **Auth**: Public
 - **Request Body**:
 ```json
@@ -170,9 +257,9 @@ flowchart TD
 
 ---
 
-### 📁 2. Quản Trị Users (`/users`)
+### 📁 2. Quản Trị Users (`/api/v1/users` + `/api/v1/admin/users`)
 
-#### `GET /users` (Admin - Danh sách Users kèm lọc)
+#### `GET /api/v1/admin/users` (Admin - Danh sách Users kèm lọc)
 - **Auth**: Bearer `adminToken`
 - **Query Params**:
   - `role`: `User` | `Author` | `Admin`
@@ -197,7 +284,7 @@ flowchart TD
 }
 ```
 
-#### `PATCH /users/:id/role` (Admin - Thay đổi vai trò người dùng)
+#### `PATCH /api/v1/admin/users/:id/role` (Admin - Thay đổi vai trò người dùng)
 - **Auth**: Bearer `adminToken`
 - **Request Body**:
 ```json
@@ -207,7 +294,7 @@ flowchart TD
 ```
 - **Response (200 OK)**: User entity với `role.name` mới.
 
-#### `PATCH /users/:id/status` (Admin - Khóa / Mở khóa tài khoản)
+#### `PATCH /api/v1/admin/users/:id/status` (Admin - Khóa / Mở khóa tài khoản)
 - **Auth**: Bearer `adminToken`
 - **Request Body**:
 ```json
@@ -219,9 +306,9 @@ flowchart TD
 
 ---
 
-### 📁 3. Categories (`/categories`)
+### 📁 3. Categories (`/api/v1/categories`)
 
-#### `POST /categories` (Admin tạo chuyên mục)
+#### `POST /api/v1/admin/categories` (Admin tạo chuyên mục)
 - **Auth**: Bearer `adminToken`
 - **Request Body**:
 ```json
@@ -244,15 +331,15 @@ flowchart TD
 }
 ```
 
-#### `GET /categories` (Lấy danh sách chuyên mục)
+#### `GET /api/v1/categories` (Lấy danh sách chuyên mục)
 - **Auth**: Public
 - **Response (200 OK)**: Danh sách categories có cache Redis tự động.
 
 ---
 
-### 📁 4. Tags (`/tags`)
+### 📁 4. Tags (`/api/v1/tags`)
 
-#### `POST /tags` (Tạo thẻ tag mới)
+#### `POST /api/v1/tags` (Tạo thẻ tag mới)
 - **Auth**: Bearer `accessToken`
 - **Request Body**:
 ```json
@@ -262,15 +349,15 @@ flowchart TD
 ```
 - **Response (201 Created)**: Tag entity với slug tự sinh `nestjs`.
 
-#### `GET /tags/popular` (Lấy top tags thịnh hành)
+#### `GET /api/v1/tags/popular` (Lấy top tags thịnh hành)
 - **Auth**: Public
 - **Query Params**: `limit=10`
 
 ---
 
-### 📁 5. Posts (`/posts`)
+### 📁 5. Posts (`/api/v1/posts`)
 
-#### `POST /posts` (Tạo bài viết DRAFT)
+#### `POST /api/v1/posts` (Tạo bài viết DRAFT)
 - **Auth**: Bearer `accessToken` (Author/Admin)
 - **Rate Limit**: Tối đa 5 requests / giờ
 - **Request Body**:
@@ -288,15 +375,15 @@ flowchart TD
 ```
 - **Response (201 Created)**: Post entity với trạng thái `DRAFT`, tính toán `readingTime` tự động.
 
-#### `POST /posts/:id/submit` (Author gửi bài chờ duyệt)
+#### `POST /api/v1/posts/:id/submit` (Author gửi bài chờ duyệt)
 - **Auth**: Bearer `accessToken`
 - **Response (200 OK)**: Post chuyển trạng thái từ `DRAFT` sang `PENDING`.
 
-#### `POST /posts/:id/approve` (Admin duyệt bài viết)
+#### `POST /api/v1/admin/posts/:id/approve` (Admin duyệt bài viết)
 - **Auth**: Bearer `adminToken`
 - **Response (200 OK)**: Post chuyển sang `PUBLISHED`, gửi thông báo realtime + job email cho author và người theo dõi.
 
-#### `POST /posts/:id/reject` (Admin từ chối bài viết)
+#### `POST /api/v1/admin/posts/:id/reject` (Admin từ chối bài viết)
 - **Auth**: Bearer `adminToken`
 - **Request Body**:
 ```json
@@ -306,7 +393,7 @@ flowchart TD
 ```
 - **Response (200 OK)**: Post về `DRAFT` kèm `rejectReason`.
 
-#### `GET /posts/search` (Tìm kiếm toàn văn Full-text Search)
+#### `GET /api/v1/posts/search` (Tìm kiếm toàn văn Full-text Search)
 - **Auth**: Public
 - **Query Params**:
   - `q`: `NestJS Realtime`
@@ -331,15 +418,15 @@ flowchart TD
 }
 ```
 
-#### `GET /posts/sitemap.xml` (SEO Sitemap)
+#### `GET /api/v1/posts/sitemap.xml` (SEO Sitemap)
 - **Auth**: Public
 - **Response (200 OK)**: XML sitemap hợp lệ theo chuẩn `sitemaps.org`.
 
 ---
 
-### 📁 6. Comments (`/comments`)
+### 📁 6. Comments (`/api/v1/comments`)
 
-#### `POST /comments/posts/:postId` (Bình luận gốc trên bài viết)
+#### `POST /api/v1/comments/posts/:postId` (Bình luận gốc trên bài viết)
 - **Auth**: Bearer `accessToken`
 - **Rate Limit**: 10 requests / phút
 - **Request Body**:
@@ -350,7 +437,7 @@ flowchart TD
 ```
 - **Response (201 Created)**: Comment cấp 0 (`depth: 0`).
 
-#### `POST /comments/:commentId/replies` (Trả lời bình luận con)
+#### `POST /api/v1/comments/:commentId/replies` (Trả lời bình luận con)
 - **Auth**: Bearer `accessToken`
 - **Request Body**:
 ```json
@@ -361,7 +448,7 @@ flowchart TD
 ```
 - **Response (201 Created)**: Comment cấp 1 (`depth: 1`), liên kết quan hệ trong bảng `comment_closures`.
 
-#### `GET /comments/posts/:postId/tree` (Lấy cây bình luận phân cấp)
+#### `GET /api/v1/comments/posts/:postId/tree` (Lấy cây bình luận phân cấp)
 - **Auth**: Bearer `accessToken`
 - **Response (200 OK)**: Danh sách comment cha kèm mảng `replies` đệ quy.
 
@@ -369,7 +456,7 @@ flowchart TD
 
 ### 📁 7. Reactions & Follows
 
-#### `POST /posts/:id/reactions` (Thả Like / Reaction)
+#### `POST /api/v1/posts/:id/reactions` (Thả Like / Reaction)
 - **Auth**: Bearer `accessToken`
 - **Request Body**:
 ```json
@@ -379,19 +466,19 @@ flowchart TD
 ```
 - **Response (200 OK)**: Tự động cộng/trừ số lượng `reactionCount` của bài viết theo cơ chế toggle.
 
-#### `POST /users/:id/follow` (Theo dõi tác giả)
+#### `POST /api/v1/users/:id/follow` (Theo dõi tác giả)
 - **Auth**: Bearer `accessToken`
 - **Response (200 OK)**: `{ "success": true, "message": "Followed author successfully" }`
 
-#### `POST /categories/:id/subscribe` (Đăng ký theo dõi chuyên mục)
+#### `POST /api/v1/categories/:id/subscribe` (Đăng ký theo dõi chuyên mục)
 - **Auth**: Bearer `accessToken`
 - **Response (200 OK)**: `{ "success": true, "message": "Subscribed to category successfully" }`
 
 ---
 
-### 📁 8. Chat Realtime (`/chat`)
+### 📁 8. Chat Realtime (`/api/v1/chat`)
 
-#### `POST /chat/conversations` (Bắt đầu cuộc trò chuyện 1-on-1)
+#### `POST /api/v1/chat/conversations` (Bắt đầu cuộc trò chuyện 1-on-1)
 - **Auth**: Bearer `accessToken`
 - **Request Body**:
 ```json
@@ -401,7 +488,7 @@ flowchart TD
 ```
 - **Response (200 OK)**: Conversation entity (nếu đã tồn tại cuộc trò chuyện giữa 2 người thì trả về conversation cũ, nếu chưa thì tạo mới).
 
-#### `POST /chat/conversations/:id/messages` (Gửi tin nhắn)
+#### `POST /api/v1/chat/conversations/:id/messages` (Gửi tin nhắn)
 - **Auth**: Bearer `accessToken`
 - **Rate Limit**: 30 requests / phút
 - **Request Body**:
@@ -414,9 +501,9 @@ flowchart TD
 
 ---
 
-### 📁 9. Settings (`/settings`)
+### 📁 9. Settings (`/api/v1/settings`)
 
-#### `PUT /settings/:key` (Admin cấu hình hệ thống)
+#### `PUT /api/v1/admin/settings/:key` (Admin cấu hình hệ thống)
 - **Auth**: Bearer `adminToken`
 - **Request Body**:
 ```json
@@ -445,3 +532,38 @@ Trong Postman, bạn có thể tạo một tab **Socket.IO** request để kiể
    - `join_conversation`: `{ "conversationId": "uuid" }`
    - `typing`: `{ "conversationId": "uuid", "isTyping": true }`
 
+
+---
+
+## 5. Reset Docker & Verify Toàn Bộ API (Khuyến nghị)
+
+Khi xóa Docker volumes và build lại, DB được seed lại tự động (service `migrate` chạy `migration:run` + `seed:dev` trước khi API start). Dùng script smoke-test để verify toàn bộ API trong ~1 phút:
+
+```bash
+# 1. Xóa toàn bộ Docker resources + volumes, build lại & chạy (1 lệnh)
+npm run docker:reset
+
+# (tương đương thủ công:)
+# docker compose --env-file .env.dev -f docker-compose.dev.yml --profile monitoring down -v
+# docker compose --env-file .env.dev -f docker-compose.dev.yml --profile monitoring up -d --build
+
+# 2. Đợi migrate + API sẵn sàng, rồi chạy smoke test (~47 requests, 3 roles)
+npm run test:smoke
+# hoặc: bash scripts/api-smoke-test.sh
+```
+
+**Credentials seed sau reset** (từ `src/database/seeds/user.seed.ts`):
+
+| Email | Password | Role |
+|---|---|---|
+| `admin@example.com` | `ExamplePass123!` | Admin |
+| `author_test@example.com` | `Password123!` | Author |
+| `thangtd90@example.com`, `alice_dev@example.com`, `hmquan08011996@example.com`, `viettq@example.com` | `Password123!` | Author |
+| Client | sign-up mới trong Postman (`Auth & Account > Sign Up`) | User |
+
+**Lưu ý:**
+- Script tự sign-up một client mới (`smoke<random>@test.dev`) nếu cần.
+- Nếu chỉ `down` (không `-v`) thì DB giữ nguyên, credentials cũ vẫn dùng được.
+- Rate limit auth: ~10 req/min — script có `sleep` tránh 429; nếu chạy tay liên tục thì đợi 1 phút giữa các lần sign-in.
+- `/queues-ui` (Bull Board) yêu cầu build image mới (`--build`) để có `@bull-board/*` trong `node_modules`.
+- Test realtime (Socket.IO) không nằm trong smoke-test — dùng Postman Socket.IO tab theo §4.

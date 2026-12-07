@@ -1,13 +1,14 @@
 # Chức năng hệ thống - Tổng quan
 
-Tài liệu mô tả các chức năng chính của hệ thống NestJS Base.
+Tài liệu mô tả các chức năng chính của **TechBlog API** — blog kỹ thuật xây trên NestJS: bài viết có workflow duyệt, bình luận realtime, thông báo, series, chat 1-1.
 
 ## Tổng quan
 
-Dự án bao gồm 2 loại module:
+Dự án gồm 3 nhóm module:
 
-1. **Core Modules** (Bắt buộc) - Cần thiết cho mọi dự án
-2. **Feature Modules** (Tùy chọn) - Domain mẫu có thể bật/tắt
+1. **Core Modules** (Bắt buộc) — auth, users, RBAC, media, queue
+2. **Blog Modules** (Bắt buộc) — posts, categories, tags, comments, notifications, follows, reactions, series, chat, dashboard
+3. **Feature Modules** (Tùy chọn) — domain mẫu có thể bật/tắt qua feature flag
 
 ## Core Modules
 
@@ -24,12 +25,12 @@ Dự án bao gồm 2 loại module:
 - Password reset (tùy chọn)
 
 **Endpoints:**
-- `POST /auth/sign-up` - Đăng ký
-- `POST /auth/sign-in` - Đăng nhập
-- `POST /auth/refresh` - Làm mới token
-- `POST /auth/logout` - Đăng xuất
-- `GET /auth/google` - OAuth Google
-- `GET /auth/google/callback` - OAuth callback
+- `POST /api/v1/auth/sign-up` - Đăng ký
+- `POST /api/v1/auth/sign-in` - Đăng nhập
+- `POST /api/v1/auth/refresh` - Làm mới token
+- `POST /api/v1/auth/logout` - Đăng xuất
+- `GET /api/v1/auth/google` - OAuth Google
+- `GET /api/v1/auth/google/callback` - OAuth callback
 
 **Chi tiết:** [Authentication](authentication.md)
 
@@ -45,12 +46,12 @@ Dự án bao gồm 2 loại module:
 - User search
 
 **Endpoints:**
-- `GET /users` - Danh sách (Admin)
-- `POST /users` - Tạo user (Admin)
-- `GET /users/me` - Profile hiện tại
-- `GET /users/:id` - Chi tiết user
-- `PATCH /users/:id` - Cập nhật user
-- `DELETE /users/:id` - Xóa user (Admin)
+- `GET /api/v1/admin/users` - Danh sách (Admin)
+- `POST /api/v1/admin/users` - Tạo user (Admin)
+- `GET /api/v1/users/me` - Profile hiện tại
+- `GET /api/v1/users/:id` - Chi tiết user
+- `PATCH /api/v1/users/:id` - Cập nhật user
+- `DELETE /api/v1/admin/users/:id` - Xóa user (Admin)
 
 **Chi tiết:** [User Management](user-management.md)
 
@@ -65,16 +66,66 @@ Dự án bao gồm 2 loại module:
 - Guard kiểm tra quyền
 
 **Roles mặc định:**
-- `Admin` - Toàn quyền
-- `User` - Quyền cơ bản
-- `TeamLeader` - Quản lý team
+- `Admin` - Toàn quyền (moderation, quản lý users/settings)
+- `Author` - Tạo/sửa bài viết, series, chat với reader
+- `User` - Reader: comment, react, follow, chat
+- `TeamLeader` - Quyền mở rộng (ít dùng trong blog)
 
 **Endpoints:**
-- `GET /user-roles` - Danh sách roles
-- `POST /user-roles` - Tạo role
-- `GET /user-roles/:id` - Chi tiết role
-- `PATCH /user-roles/:id` - Cập nhật role
-- `DELETE /user-roles/:id` - Xóa role
+- `GET /api/v1/admin/user-roles` - Danh sách roles
+- `POST /api/v1/admin/user-roles` - Tạo role
+- `GET /api/v1/admin/user-roles/:id` - Chi tiết role
+- `PATCH /api/v1/admin/user-roles/:id` - Cập nhật role
+- `DELETE /api/v1/admin/user-roles/:id` - Xóa role
+
+## Blog Modules
+
+### Posts
+
+Bài viết blog với workflow duyệt: Author tạo DRAFT → submit PENDING → Admin approve/publish/reject/schedule. Hỗ trợ TipTap content, tags theo tên, revisions, preview token, sitemap, view count dedup (Redis 30 phút).
+
+**Endpoints chính:** `GET/POST /api/v1/posts`, `GET/PATCH/DELETE /api/v1/posts/:idOrSlug`, `POST /api/v1/posts/:id/submit`, `GET /api/v1/posts/my`, moderation qua `/api/v1/admin/posts/:id/{publish,approve,reject,schedule,cancel-schedule,pending-count}`.
+
+**Chi tiết:** [api-reference §14–15](../04-API/api-reference.md) · [workflows §2](workflows.md)
+
+### Categories & Tags
+
+Phân loại bài viết. Categories có follow/subscribe (reader nhận noti bài mới trong category); Tags gắn tự do theo tên khi tạo post.
+
+**Endpoints:** public `GET /api/v1/categories`, `GET /api/v1/tags`; admin CRUD `/api/v1/admin/categories`, `/api/v1/admin/tags`; follows `/api/v1/categories/:id/follow|subscribe`.
+
+### Comments
+
+Bình luận phân cấp (Closure Table) + **post-moderation**: comment live ngay, admin giám sát qua noti `SYSTEM` + hide/unhide realtime. Fan-out noti `NEW_COMMENT`/`REPLY`/`MENTION`; socket events `new_comment`, `comment_updated`, `comment_deleted`, `comment_hidden/unhidden`.
+
+**Endpoints:** `POST /api/v1/comments/posts/:postId`, `GET .../tree`, replies/ancestors/descendants; admin `PATCH /api/v1/admin/comments/:id/{hide,unhide}`.
+
+**Chi tiết:** [api-reference §8](../04-API/api-reference.md) · [workflows §3](workflows.md)
+
+### Notifications
+
+Hộp thư in-app: 10 loại (`NEW_POST_FROM_FOLLOWING`, `NEW_POST_IN_CATEGORY`, `NEW_COMMENT`, `REPLY`, `MENTION`, `POST_PENDING`, `POST_APPROVED`, `POST_REJECTED`, `NEW_MESSAGE`, `SYSTEM`). Preferences per-type (in-app/email), unsubscribe link, realtime `new_notification` theo room `user:{id}`.
+
+**Endpoints:** `GET /api/v1/notifications`, `PATCH .../read-all`, `GET/PUT .../preferences`, `GET/POST .../unsubscribe`.
+
+**Chi tiết:** [api-reference §17](../04-API/api-reference.md) · [workflows §4](workflows.md) · [realtime.md](realtime.md)
+
+### Follows & Reactions
+
+- **Follows:** user↔user và user↔category — điều khiển noti `NEW_POST_FROM_FOLLOWING` / `NEW_POST_IN_CATEGORY`.
+- **Reactions:** like/upvote trên post — `GET/POST/DELETE /api/v1/posts/:id/reactions`, public count.
+
+### Series
+
+Nhóm bài thành series có thứ tự — reader xem prev/next. Xem [api-reference §19](../04-API/api-reference.md).
+
+### Chat (1-on-1)
+
+Chat trực tiếp user↔user: REST fallback + Socket.io `new_message` tới room `conversation:{id}`, noti `NEW_MESSAGE` cho người nhận. Xem [api-reference §20](../04-API/api-reference.md).
+
+### Dashboard
+
+Thống kê cho Admin (global) và Author (của mình): post counts theo status, tổng views/comments/reactions, top posts. Cache 30s. Xem [api-reference §21](../04-API/api-reference.md).
 
 ## Feature Modules
 
@@ -90,10 +141,10 @@ Dự án bao gồm 2 loại module:
 - Metadata tracking
 
 **Endpoints:**
-- `POST /media/upload` - Upload file
-- `GET /media/:id` - Metadata
-- `GET /media/:id/download` - Download URL
-- `DELETE /media/:id` - Xóa file
+- `POST /api/v1/media/upload` - Upload file
+- `GET /api/v1/media/:id` - Metadata
+- `GET /api/v1/media/:id/download` - Download URL
+- `DELETE /api/v1/media/:id` - Xóa file
 
 **Feature Flag:** `ENABLE_S3`
 
@@ -111,8 +162,8 @@ Dự án bao gồm 2 loại module:
 - Retry with backoff
 
 **Endpoints:**
-- `GET /queues/:name/status` - Thống kê queue
-- `GET /queues/:name/jobs/:jobId` - Chi tiết job
+- `GET /api/v1/admin/queues/:name/status` - Thống kê queue
+- `GET /api/v1/admin/queues/:name/jobs/:jobId` - Chi tiết job
 
 **Chi tiết:** [Background Jobs](background-jobs.md)
 
@@ -127,13 +178,13 @@ Dự án bao gồm 2 loại module:
 - Ownership checks
 
 **Endpoints:**
-- `POST /comments/posts/:postId` - Tạo comment gốc
-- `POST /comments/:commentId/replies` - Tạo reply
-- `GET /comments/posts/:postId/tree` - Lấy cây comment
-- `GET /comments/:id/ancestors` - Lấy ancestors
-- `GET /comments/:id/descendants` - Lấy descendants
-- `PATCH /comments/:id` - Cập nhật
-- `DELETE /comments/:id` - Xóa
+- `POST /api/v1/comments/posts/:postId` - Tạo comment gốc
+- `POST /api/v1/comments/:commentId/replies` - Tạo reply
+- `GET /api/v1/comments/posts/:postId/tree` - Lấy cây comment
+- `GET /api/v1/comments/:id/ancestors` - Lấy ancestors
+- `GET /api/v1/comments/:id/descendants` - Lấy descendants
+- `PATCH /api/v1/comments/:id` - Cập nhật
+- `DELETE /api/v1/comments/:id` - Xóa
 
 **Feature Flag:** `ENABLE_COMMENTS`
 
@@ -148,10 +199,10 @@ Dự án bao gồm 2 loại module:
 - Statistics
 
 **Endpoints:**
-- `POST /checkin` - Check-in
-- `GET /checkin/history` - Lịch sử
-- `GET /checkin/stats` - Thống kê
-- `GET /checkin/status` - Trạng thái hôm nay
+- `POST /api/v1/checkin` - Check-in
+- `GET /api/v1/checkin/history` - Lịch sử
+- `GET /api/v1/checkin/stats` - Thống kê
+- `GET /api/v1/checkin/status` - Trạng thái hôm nay
 
 **Feature Flag:** `ENABLE_CHECKIN`
 
@@ -166,11 +217,11 @@ Dự án bao gồm 2 loại module:
 - Search/filter
 
 **Endpoints:**
-- `GET /flash-cards` - Danh sách
-- `POST /flash-cards` - Tạo mới
-- `GET /flash-cards/:id` - Chi tiết
-- `PATCH /flash-cards/:id` - Cập nhật
-- `DELETE /flash-cards/:id` - Xóa
+- `GET /api/v1/flash-cards` - Danh sách
+- `POST /api/v1/flash-cards` - Tạo mới
+- `GET /api/v1/flash-cards/:id` - Chi tiết
+- `PATCH /api/v1/flash-cards/:id` - Cập nhật
+- `DELETE /api/v1/flash-cards/:id` - Xóa
 
 **Feature Flag:** `ENABLE_FLASH_CARDS`
 
@@ -185,14 +236,14 @@ Dự án bao gồm 2 loại module:
 - History tracking
 
 **Endpoints:**
-- `GET /flash-cards-state` - Danh sách
-- `POST /flash-cards-state` - Tạo draft
-- `POST /flash-cards-state/:id/submit` - Gửi review
-- `POST /flash-cards-state/:id/approve` - Phê duyệt
-- `POST /flash-cards-state/:id/reject` - Từ chối
-- `POST /flash-cards-state/:id/publish` - Xuất bản
-- `GET /flash-cards-state/:id/transitions` - Lịch sử
-- `GET /flash-cards-state/:id/allowed-transitions` - State được phép
+- `GET /api/v1/flash-cards-state` - Danh sách
+- `POST /api/v1/flash-cards-state` - Tạo draft
+- `POST /api/v1/flash-cards-state/:id/submit` - Gửi review
+- `POST /api/v1/flash-cards-state/:id/approve` - Phê duyệt
+- `POST /api/v1/flash-cards-state/:id/reject` - Từ chối
+- `POST /api/v1/flash-cards-state/:id/publish` - Xuất bản
+- `GET /api/v1/flash-cards-state/:id/transitions` - Lịch sử
+- `GET /api/v1/flash-cards-state/:id/allowed-transitions` - State được phép
 
 **Feature Flag:** `ENABLE_FLASH_CARD_STATES`
 
@@ -207,11 +258,11 @@ Dự án bao gồm 2 loại module:
 - Filter/Search
 
 **Endpoints:**
-- `GET /collections` - Danh sách
-- `POST /collections` - Tạo mới
-- `GET /collections/:id` - Chi tiết
-- `PATCH /collections/:id` - Cập nhật
-- `DELETE /collections/:id` - Xóa
+- `GET /api/v1/collections` - Danh sách
+- `POST /api/v1/collections` - Tạo mới
+- `GET /api/v1/collections/:id` - Chi tiết
+- `PATCH /api/v1/collections/:id` - Cập nhật
+- `DELETE /api/v1/collections/:id` - Xóa
 
 **Feature Flag:** `ENABLE_COLLECTIONS`
 
@@ -225,11 +276,11 @@ Dự án bao gồm 2 loại module:
 - Hierarchical (tương lai)
 
 **Endpoints:**
-- `GET /topics` - Danh sách
-- `POST /topics` - Tạo mới
-- `GET /topics/:id` - Chi tiết
-- `PATCH /topics/:id` - Cập nhật
-- `DELETE /topics/:id` - Xóa
+- `GET /api/v1/topics` - Danh sách
+- `POST /api/v1/topics` - Tạo mới
+- `GET /api/v1/topics/:id` - Chi tiết
+- `PATCH /api/v1/topics/:id` - Cập nhật
+- `DELETE /api/v1/topics/:id` - Xóa
 
 **Feature Flag:** `ENABLE_TOPICS`
 
@@ -275,9 +326,9 @@ ENABLE_METRICS=false
 - Admin actions
 
 **Endpoints:**
-- `GET /audit/events` - Lọc events (Admin)
-- `GET /audit/user/:userId` - Events theo user
-- `GET /audit/resource/:type/:id` - Events theo resource
+- `GET /api/v1/admin/audit/events` - Lọc events (Admin)
+- `GET /api/v1/admin/audit/user/:userId` - Events theo user
+- `GET /api/v1/admin/audit/resource/:type/:id` - Events theo resource
 
 ### Health Checks
 
@@ -304,6 +355,16 @@ ENABLE_METRICS=false
 | auth | ✅ | ✅ | - | Core |
 | users | ✅ | ✅ | - | Core |
 | user-roles | ✅ | ✅ | - | Core |
+| posts | ✅ | ✅ | - | Blog |
+| categories | ✅ | ✅ | - | Blog |
+| tags | ✅ | ✅ | - | Blog |
+| comments | ✅ | ✅ | ENABLE_COMMENTS | Blog |
+| notifications | ✅ | ✅ | - | Blog |
+| follows | ✅ | ✅ | - | Blog |
+| reactions | ✅ | ✅ | - | Blog |
+| series | ✅ | ✅ | - | Blog |
+| chat | ✅ | ✅ | - | Blog |
+| dashboard | ✅ | ✅ | - | Blog |
 | media | ❌ | ✅ | ENABLE_S3 | Optional |
 | queue | ❌ | Redis | - | Optional |
 | comments | ❌ | ✅ | ENABLE_COMMENTS | Domain mẫu |
@@ -319,5 +380,7 @@ ENABLE_METRICS=false
 - [User Management](user-management.md)
 - [File Upload](file-upload.md)
 - [Background Jobs](background-jobs.md)
+- [Realtime — Socket.io](realtime.md) — rooms, events, luồng realtime, test bằng Postman & UI
 - [Domain Modules](domain-modules.md)
+- [Workflows](workflows.md) — luồng hoạt động đầu-cuối (auth, post lifecycle, comment fan-out, realtime, cache)
 - [Configuration](../05-CAU-HINH/feature-flags.md)
