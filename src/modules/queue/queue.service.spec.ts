@@ -11,6 +11,7 @@ describe('QueueService', () => {
 	let emailQueue: jest.Mocked<Queue>;
 	let imageQueue: jest.Mocked<Queue>;
 	let notificationQueue: jest.Mocked<Queue>;
+	let contentSourceQueue: jest.Mocked<Queue>;
 
 	beforeEach(() => {
 		const queueMock = () =>
@@ -27,7 +28,13 @@ describe('QueueService', () => {
 		emailQueue = queueMock();
 		imageQueue = queueMock();
 		notificationQueue = queueMock();
-		service = new QueueService(emailQueue, imageQueue, notificationQueue);
+		contentSourceQueue = queueMock();
+		service = new QueueService(
+			emailQueue,
+			imageQueue,
+			notificationQueue,
+			contentSourceQueue,
+		);
 	});
 
 	it('should be defined', () => {
@@ -56,14 +63,22 @@ describe('QueueService', () => {
 			failed: 0,
 			delayed: 0,
 		} as never);
+		contentSourceQueue.getJobCounts.mockResolvedValue({
+			waiting: 0,
+			active: 0,
+			completed: 0,
+			failed: 0,
+			delayed: 0,
+		} as never);
 
 		const result = await service.getMetricsSnapshot();
 
-		expect(result.email).toMatchObject({
+		expect(result['email-queue']).toMatchObject({
 			waiting: 1,
 			active: 2,
 			failed: 4,
 		});
+		expect(result['content-source-queue']).toBeDefined();
 		expect(emailQueue.getJobCounts).toHaveBeenCalledWith(
 			'waiting',
 			'active',

@@ -123,6 +123,8 @@ describe('NotificationProcessor', () => {
 			data: {},
 		} as unknown as Job<any>);
 
-		expect(notificationsService.cleanupOldReadNotifications).toHaveBeenCalledWith(30);
+		expect(
+			notificationsService.cleanupOldReadNotifications,
+		).toHaveBeenCalledWith(30);
 	});
 });

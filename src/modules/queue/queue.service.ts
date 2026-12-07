@@ -22,6 +22,7 @@ export class QueueService implements OnModuleInit {
 		@InjectQueue('email-queue') private emailQueue: Queue,
 		@InjectQueue('image-queue') private imageQueue: Queue,
 		@InjectQueue('notification-queue') private notificationQueue: Queue,
+		@InjectQueue('content-source-queue') private contentSourceQueue: Queue,
 	) {}
 
 	async onModuleInit(): Promise<void> {
@@ -229,9 +230,10 @@ export class QueueService implements OnModuleInit {
 
 	async getMetricsSnapshot(): Promise<Record<string, Record<string, number>>> {
 		const queues = [
-			['email', this.emailQueue],
-			['image', this.imageQueue],
-			['notification', this.notificationQueue],
+			['email-queue', this.emailQueue],
+			['image-queue', this.imageQueue],
+			['notification-queue', this.notificationQueue],
+			['content-source-queue', this.contentSourceQueue],
 		] as const;
 		const snapshots = await Promise.all(
 			queues.map(
@@ -263,6 +265,8 @@ export class QueueService implements OnModuleInit {
 				return this.imageQueue;
 			case 'notification-queue':
 				return this.notificationQueue;
+			case 'content-source-queue':
+				return this.contentSourceQueue;
 			default:
 				throw new BadRequestException(`Unknown queue: ${queueName}`);
 		}

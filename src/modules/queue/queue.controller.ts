@@ -12,7 +12,7 @@ import { Roles } from 'src/decorators/roles.decorator';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
 
 @ApiTags('Queue Monitoring')
-@Controller('queues')
+@Controller('admin/queues')
 @ApiBearerAuth('token')
 @UseGuards(JwtAccessTokenGuard, RolesGuard)
 @Roles(USER_ROLE.ADMIN)
