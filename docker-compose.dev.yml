@@ -36,6 +36,8 @@ services:
       LOG_FORMAT: json
       ENABLE_METRICS: "true"
       ENABLE_COMMENTS: "true"
+      ENABLE_TOPICS: "true"
+      ENABLE_FLASH_CARD_STATES: "true"
     ports:
       - '127.0.0.1:${PORT:-3000}:${PORT:-3000}'
     depends_on:
@@ -58,6 +60,7 @@ services:
     volumes:
       - .:/usr/src/app
       - /usr/src/app/node_modules
+      - /usr/src/app/dist
     restart: unless-stopped
 
   postgres_db:
@@ -135,6 +138,16 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     depends_on:
       redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    profiles: [monitoring]
+    environment:
+      DATA_SOURCE_NAME: postgresql://${DB_USERNAME}:${DB_PASSWORD}@postgres_db:5432/${DB_DATABASE}?sslmode=disable
+    depends_on:
+      postgres_db:
         condition: service_healthy
     restart: unless-stopped
 
@@ -226,3 +239,7 @@ configs:
         - job_name: redis
           static_configs:
             - targets: ['redis-exporter:9121']
+
+        - job_name: postgres
+          static_configs:
+            - targets: ['postgres-exporter:9187']

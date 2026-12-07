@@ -40,4 +40,25 @@ describe('MetricsRegistry', () => {
 			'app_queue_jobs{queue="email",state="waiting"} 4',
 		);
 	});
+
+	it('renders notification and socket metrics', () => {
+		const registry = new MetricsRegistry();
+		registry.recordNotificationCreated('NEW_COMMENT', 'in_app');
+		registry.recordNotificationCreated('NEW_COMMENT', 'in_app');
+		registry.recordNotificationCreated('POST_APPROVED', 'email');
+		registry.recordNotificationRead(3);
+		registry.recordSocketConnection(1);
+		registry.recordSocketConnection(1);
+		registry.recordSocketConnection(-1);
+
+		const output = registry.renderPrometheus();
+		expect(output).toContain(
+			'app_notifications_created_total{type="NEW_COMMENT",channel="in_app"} 2',
+		);
+		expect(output).toContain(
+			'app_notifications_created_total{type="POST_APPROVED",channel="email"} 1',
+		);
+		expect(output).toContain('app_notifications_read_total 3');
+		expect(output).toContain('app_socket_connections 1');
+	});
 });

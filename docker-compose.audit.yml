@@ -19,6 +19,13 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    profiles: [audit-ui, monitoring]
+    environment:
+      DATA_SOURCE_NAME: postgresql://${DB_USERNAME}:${DB_PASSWORD}@postgres_db:5432/${DB_DATABASE}?sslmode=disable
+    restart: unless-stopped
+
   redisinsight:
     image: redis/redisinsight:2.68
     profiles: [audit-ui, redis-ui]
@@ -104,3 +111,7 @@ configs:
         - job_name: redis
           static_configs:
             - targets: ['redis-exporter:9121']
+
+        - job_name: postgres
+          static_configs:
+            - targets: ['postgres-exporter:9187']

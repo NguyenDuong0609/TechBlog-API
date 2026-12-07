@@ -1,7 +1,8 @@
-import { Controller, Get, Header, Res } from '@nestjs/common';
+import { Controller, Get, Header, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { FeatureFlag } from '../decorators/feature-flag.decorator';
 import { Public } from '../decorators/auth.decorator';
+import { MetricsAccessGuard } from '../guards/metrics-access.guard';
 import { MetricsRegistry } from './metrics.registry';
 import { QueueService } from '@modules/queue/queue.service';
 
@@ -16,6 +17,7 @@ const QUEUE_STATES = [
 @Controller('metrics')
 @FeatureFlag('metrics')
 @Public()
+@UseGuards(MetricsAccessGuard)
 export class MetricsController {
 	constructor(
 		private readonly metrics: MetricsRegistry,

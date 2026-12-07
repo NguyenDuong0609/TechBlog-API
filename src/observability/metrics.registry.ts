@@ -26,6 +26,8 @@ export class MetricsRegistry {
 	private readonly httpMetrics = new Map<string, HttpMetric>();
 	private readonly cacheMetrics = new Map<string, number>();
 	private readonly queueDepths = new Map<string, number>();
+	private readonly notificationMetrics = new Map<string, number>();
+	private socketConnections = 0;
 	private dbPoolMetrics: DbPoolMetrics = {
 		active: 0,
 		idle: 0,
@@ -67,6 +69,34 @@ export class MetricsRegistry {
 	setQueueDepth(queue: string, state: QueueState, count: number): void {
 		const key = JSON.stringify([queue, state]);
 		this.queueDepths.set(key, count);
+	}
+
+	recordNotificationCreated(type: string, channel: 'in_app' | 'email'): void {
+		this.incrementNotificationMetric('created', type, channel);
+	}
+
+	recordNotificationRead(count = 1): void {
+		const key = JSON.stringify(['read']);
+		this.notificationMetrics.set(
+			key,
+			(this.notificationMetrics.get(key) ?? 0) + count,
+		);
+	}
+
+	recordSocketConnection(delta: 1 | -1): void {
+		this.socketConnections = Math.max(0, this.socketConnections + delta);
+	}
+
+	private incrementNotificationMetric(
+		metric: 'created',
+		type: string,
+		channel: 'in_app' | 'email',
+	): void {
+		const key = JSON.stringify([metric, type, channel]);
+		this.notificationMetrics.set(
+			key,
+			(this.notificationMetrics.get(key) ?? 0) + 1,
+		);
 	}
 
 	setDbPoolMetrics(
@@ -125,6 +155,28 @@ export class MetricsRegistry {
 				`app_queue_jobs{queue="${this.escapeLabel(queue)}",state="${state}"} ${count}`,
 			);
 		}
+		lines.push(
+			'# HELP app_notifications_created_total Notifications created by type and channel.',
+			'# TYPE app_notifications_created_total counter',
+			'# HELP app_notifications_read_total Notifications marked as read.',
+			'# TYPE app_notifications_read_total counter',
+		);
+		for (const [key, count] of this.notificationMetrics) {
+			const parsed = JSON.parse(key) as unknown[];
+			if (parsed[0] === 'read') {
+				lines.push(`app_notifications_read_total ${count}`);
+				continue;
+			}
+			const [, type, channel] = parsed as [string, string, string];
+			lines.push(
+				`app_notifications_created_total{type="${this.escapeLabel(type)}",channel="${channel}"} ${count}`,
+			);
+		}
+		lines.push(
+			'# HELP app_socket_connections Current number of connected websocket clients.',
+			'# TYPE app_socket_connections gauge',
+			`app_socket_connections ${this.socketConnections}`,
+		);
 		lines.push(
 			'# HELP db_pool_active_connections Number of active database connections.',
 			'# TYPE db_pool_active_connections gauge',
