@@ -16,7 +16,6 @@ export class SwaggerArrayConversion implements NestInterceptor {
 		next: CallHandler<any>,
 	): Observable<any> | Promise<Observable<any>> {
 		const request: Request = context.switchToHttp().getRequest();
-		const referer = request.headers.referer || '';
 		const values = request.body?.[this.propertyName];
 		if (
 			isArray(values) &&

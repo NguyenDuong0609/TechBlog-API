@@ -52,7 +52,8 @@ export class UpdateUserDto extends PartialType(
 	headline?: string;
 
 	@ApiProperty({
-		example: 'Senior Backend Engineer writing about NestJS and high concurrency systems.',
+		example:
+			'Senior Backend Engineer writing about NestJS and high concurrency systems.',
 		description: 'Author bio',
 		required: false,
 	})

@@ -27,7 +27,10 @@ function IsTipTapDoc(validationOptions?: ValidationOptions) {
 						return false;
 					}
 					const doc = value as Record<string, unknown>;
-					return doc.type === 'doc' && (doc.content === undefined || Array.isArray(doc.content));
+					return (
+						doc.type === 'doc' &&
+						(doc.content === undefined || Array.isArray(doc.content))
+					);
 				},
 				defaultMessage() {
 					return 'content must be a valid TipTap JSON document with type === "doc"';
@@ -78,7 +81,8 @@ export class CreatePostDto {
 	content: Record<string, any>;
 
 	@ApiPropertyOptional({
-		example: 'A deep dive into NestJS WebSockets, Redis adapter, and performance optimizations.',
+		example:
+			'A deep dive into NestJS WebSockets, Redis adapter, and performance optimizations.',
 		description: 'Short summary or excerpt for feed previews',
 	})
 	@IsOptional()
@@ -141,7 +145,8 @@ export class CreatePostDto {
 	metaTitle?: string;
 
 	@ApiPropertyOptional({
-		example: 'Step by step tutorial to build and scale NestJS realtime applications.',
+		example:
+			'Step by step tutorial to build and scale NestJS realtime applications.',
 		description: 'Custom SEO description',
 		maxLength: 500,
 	})
@@ -150,4 +155,3 @@ export class CreatePostDto {
 	@MaxLength(500)
 	metaDescription?: string;
 }
-

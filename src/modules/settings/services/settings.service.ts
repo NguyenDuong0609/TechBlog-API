@@ -86,4 +86,3 @@ export class SettingsService {
 		return saved;
 	}
 }
-

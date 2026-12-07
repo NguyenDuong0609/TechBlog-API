@@ -1,11 +1,5 @@
 import { BaseEntity } from '@modules/shared/base/base.entity';
-import {
-	Column,
-	Entity,
-	Index,
-	JoinColumn,
-	ManyToOne,
-} from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { NotificationType } from '@common/enums';
 import { User } from '../../users/entities/user.entity';
 
@@ -52,4 +46,3 @@ export class Notification extends BaseEntity {
 	@JoinColumn({ name: 'actorId' })
 	actor?: User;
 }
-

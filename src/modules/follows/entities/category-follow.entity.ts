@@ -22,4 +22,3 @@ export class CategoryFollow extends BaseEntity {
 	@JoinColumn({ name: 'categoryId' })
 	category: Category;
 }
-

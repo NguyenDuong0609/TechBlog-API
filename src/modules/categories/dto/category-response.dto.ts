@@ -10,7 +10,9 @@ export class CategoryResponseDto {
 	@ApiProperty({ example: 'backend-development' })
 	slug: string;
 
-	@ApiPropertyOptional({ example: 'Articles and deep dives on backend architecture.' })
+	@ApiPropertyOptional({
+		example: 'Articles and deep dives on backend architecture.',
+	})
 	description?: string;
 
 	@ApiPropertyOptional({ example: '#3B82F6' })
@@ -28,4 +30,3 @@ export class CategoryResponseDto {
 	@ApiProperty({ example: '2026-10-01T00:00:00.000Z' })
 	updated_at: Date;
 }
-

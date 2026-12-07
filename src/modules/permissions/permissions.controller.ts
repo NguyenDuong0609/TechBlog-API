@@ -38,7 +38,7 @@ const limitPaginationPipe = new ParsePaginationPipe({
 	maximum: 100,
 });
 
-@Controller('permissions')
+@Controller('admin/permissions')
 @ApiTags('permissions')
 @ApiBearerAuth('token')
 @UseGuards(JwtAccessTokenGuard, RolesGuard)

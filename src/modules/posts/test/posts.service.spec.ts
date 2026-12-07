@@ -7,7 +7,8 @@ jest.mock('@nestjs/bullmq', () => ({
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { PostsService } from '../services/posts.service';
+import { POSTS_CACHE_NAMESPACE, PostsService } from '../services/posts.service';
+import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
 import { Category } from '../../categories/entities/category.entity';
 import { Tag } from '../../tags/entities/tag.entity';
 import { User } from '../../users/entities/user.entity';
@@ -16,8 +17,16 @@ import { NotificationsService } from '../../notifications/services/notifications
 import { QueueService } from '../../queue/queue.service';
 import { NotificationType, PostLevel, PostStatus } from '@common/enums';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
-import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { PostModerationAction, PostModerationLog } from '../entities/post-moderation-log.entity';
+import {
+	BadRequestException,
+	ForbiddenException,
+	NotFoundException,
+	UnauthorizedException,
+} from '@nestjs/common';
+import {
+	PostModerationAction,
+	PostModerationLog,
+} from '../entities/post-moderation-log.entity';
 import { PostRevision } from '../entities/post-revision.entity';
 
 describe('PostsService', () => {
@@ -29,17 +38,22 @@ describe('PostsService', () => {
 	let mockTagsService: any;
 	let mockNotificationsService: any;
 	let mockQueueService: any;
+	let mockCache: any;
 
 	beforeEach(async () => {
 		mockPostsRepo = {
-			create: jest.fn().mockImplementation((dto) => Promise.resolve({ id: 'post-1', ...dto })),
+			create: jest
+				.fn()
+				.mockImplementation((dto) => Promise.resolve({ id: 'post-1', ...dto })),
 			findOneById: jest.fn(),
 			findBySlug: jest.fn(),
 			checkSlugExists: jest.fn().mockResolvedValue(false),
 			findPublic: jest.fn().mockResolvedValue({ items: [], count: 0 }),
 			findMyPosts: jest.fn().mockResolvedValue({ items: [], count: 0 }),
 			findAllAdmin: jest.fn().mockResolvedValue({ items: [], count: 0 }),
-			update: jest.fn().mockImplementation((id, dto) => Promise.resolve({ id, ...dto })),
+			update: jest
+				.fn()
+				.mockImplementation((id, dto) => Promise.resolve({ id, ...dto })),
 			softDelete: jest.fn().mockResolvedValue(true),
 			incrementView: jest.fn().mockResolvedValue(undefined),
 		};
@@ -79,6 +93,11 @@ describe('PostsService', () => {
 		mockQueueService = {
 			addPostPublishedFanOutJob: jest.fn().mockResolvedValue('job-1'),
 		};
+		mockCache = {
+			getOrSet: jest.fn((_namespace, _key, _ttl, loader) => loader()),
+			invalidate: jest.fn().mockResolvedValue(undefined),
+			setIfAbsent: jest.fn().mockResolvedValue(true),
+		};
 
 		const module: TestingModule = await Test.createTestingModule({
 			providers: [
@@ -110,6 +129,10 @@ describe('PostsService', () => {
 				{
 					provide: QueueService,
 					useValue: mockQueueService,
+				},
+				{
+					provide: AppCacheService,
+					useValue: mockCache,
 				},
 			],
 		}).compile();
@@ -153,6 +176,37 @@ describe('PostsService', () => {
 		expect(result).toHaveProperty('id', 'post-1');
 	});
 
+	it('caches admin post lists using query-specific keys', async () => {
+		await service.findAllAdmin({ status: PostStatus.PENDING } as any);
+		await service.findAllAdmin({ status: PostStatus.DRAFT } as any);
+
+		const firstCall = mockCache.getOrSet.mock.calls[0];
+		const secondCall = mockCache.getOrSet.mock.calls[1];
+		expect(firstCall[0]).toBe(POSTS_CACHE_NAMESPACE);
+		expect(firstCall[1]).not.toBe(secondCall[1]);
+		expect(mockPostsRepo.findAllAdmin).toHaveBeenCalledTimes(2);
+	});
+
+	it('includes author identity in private post-list cache keys', async () => {
+		await service.findMyPosts('author-1', {} as any);
+		await service.findMyPosts('author-2', {} as any);
+
+		expect(mockCache.getOrSet.mock.calls[0][1]).not.toBe(
+			mockCache.getOrSet.mock.calls[1][1],
+		);
+		expect(mockPostsRepo.findMyPosts).toHaveBeenCalledTimes(2);
+	});
+
+	it('includes author filters in public post-list cache keys', async () => {
+		await service.findPublic({ authorId: 'author-1' } as any);
+		await service.findPublic({ authorId: 'author-2' } as any);
+
+		expect(mockCache.getOrSet.mock.calls[0][1]).not.toBe(
+			mockCache.getOrSet.mock.calls[1][1],
+		);
+		expect(mockPostsRepo.findPublic).toHaveBeenCalledTimes(2);
+	});
+
 	it('should sanitize XSS payloads in post content and excerpt on create', async () => {
 		await service.create(
 			{
@@ -168,7 +222,9 @@ describe('PostsService', () => {
 								{
 									type: 'text',
 									text: 'Click',
-									marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
+									marks: [
+										{ type: 'link', attrs: { href: 'javascript:alert(1)' } },
+									],
 								},
 							],
 						},
@@ -265,7 +321,9 @@ describe('PostsService', () => {
 			authorId: 'author-1',
 			status: PostStatus.PENDING,
 		});
-		mockNotificationsService.createMany.mockRejectedValue(new Error('Redis down'));
+		mockNotificationsService.createMany.mockRejectedValue(
+			new Error('Redis down'),
+		);
 
 		const submitted = await service.submit('post-1', {
 			id: 'author-1',
@@ -538,9 +596,21 @@ describe('PostsService', () => {
 
 		const mockManager = {
 			getRepository: jest.fn((entity) => {
-				if (entity === User) return { increment: userInc, createQueryBuilder: jest.fn().mockReturnValue(tagQb) };
-				if (entity === Category) return { increment: catInc, createQueryBuilder: jest.fn().mockReturnValue(tagQb) };
-				if (entity === Tag) return { increment: tagInc, createQueryBuilder: jest.fn().mockReturnValue(tagQb) };
+				if (entity === User)
+					return {
+						increment: userInc,
+						createQueryBuilder: jest.fn().mockReturnValue(tagQb),
+					};
+				if (entity === Category)
+					return {
+						increment: catInc,
+						createQueryBuilder: jest.fn().mockReturnValue(tagQb),
+					};
+				if (entity === Tag)
+					return {
+						increment: tagInc,
+						createQueryBuilder: jest.fn().mockReturnValue(tagQb),
+					};
 				return postRepoMock;
 			}),
 		} as any;
@@ -685,7 +755,12 @@ describe('PostsService', () => {
 			postId: 'post-1',
 			version: 1,
 			title: 'Old Good Title',
-			content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Restored' }] }] },
+			content: {
+				type: 'doc',
+				content: [
+					{ type: 'paragraph', content: [{ type: 'text', text: 'Restored' }] },
+				],
+			},
 			excerpt: 'Old Excerpt',
 			status: PostStatus.PUBLISHED,
 		};
@@ -725,6 +800,7 @@ describe('PostsService', () => {
 	});
 
 	it('should generate and verify signed preview tokens without incrementing views or leaking sensitive author fields', async () => {
+		process.env.POST_PREVIEW_SECRET = 'test-preview-secret';
 		mockPostsRepo.findOneById.mockResolvedValue({
 			id: 'post-1',
 			title: 'Draft Preview',
@@ -794,12 +870,16 @@ describe('PostsService', () => {
 		await svcWithCache.findBySlug('dedup-post', { ip: '192.168.1.10' });
 
 		expect(mockCache.setIfAbsent).toHaveBeenCalledTimes(2);
-		expect(mockCache.setIfAbsent.mock.calls[0][0]).not.toContain('192.168.1.10');
+		expect(mockCache.setIfAbsent.mock.calls[0][0]).not.toContain(
+			'192.168.1.10',
+		);
 		expect(mockPostsRepo.incrementView).toHaveBeenCalledTimes(1);
 	});
 
 	it('should return related published posts and public author profile without sensitive fields', async () => {
-		mockPostsRepo.findRelatedPosts = jest.fn().mockResolvedValue([{ id: 'post-2' }]);
+		mockPostsRepo.findRelatedPosts = jest
+			.fn()
+			.mockResolvedValue([{ id: 'post-2' }]);
 		mockPostsRepo.findBySlug.mockResolvedValue({
 			id: 'post-1',
 			slug: 'main-post',

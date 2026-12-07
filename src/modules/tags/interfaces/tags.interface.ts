@@ -9,4 +9,3 @@ export interface TagsRepositoryInterface extends BaseRepositoryInterface<Tag> {
 	incrementUsage(id: string, step?: number): Promise<void>;
 	decrementUsage(id: string, step?: number): Promise<void>;
 }
-

@@ -37,6 +37,9 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { CommentsModule } from './modules/comments/comments.module';
+import { ContentSourcesModule } from './modules/content-sources/content-sources.module';
+import { FlashCardsStateModule } from './modules/flash-cards-state/flash-cards-state.module';
+import { TopicsModule } from './modules/topics/topics.module';
 import { AdminManifestModule } from './admin-manifest/admin-manifest.module';
 
 @Module({
@@ -120,6 +123,9 @@ import { AdminManifestModule } from './admin-manifest/admin-manifest.module';
 		SettingsModule,
 		AdminManifestModule,
 		CommentsModule,
+		ContentSourcesModule,
+		FlashCardsStateModule,
+		TopicsModule,
 	],
 	controllers: [AppController, HealthController],
 	providers: [

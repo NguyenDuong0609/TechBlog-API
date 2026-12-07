@@ -23,6 +23,7 @@ import {
 import { CommentsService } from './comments.service';
 import { CurrentUserId } from 'src/decorators/current-user.decorator';
 import { JwtAccessTokenGuard } from '@modules/auth/guards/jwt-access-token.guard';
+import { Public } from 'src/decorators/auth.decorator';
 import { RequestWithUser } from 'src/types/requests.type';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
 import { ApiSuccessMessage } from 'src/decorators/api-success-message.decorator';
@@ -31,11 +32,8 @@ import { ParsePaginationPipe } from '@modules/shared/base/pipes/parse-pagination
 import {
 	CreateReplyDto,
 	CreateRootCommentDto,
-	HideCommentDto,
 	UpdateCommentDto,
 } from './dto/comment.dto';
-import { Roles } from 'src/decorators/roles.decorator';
-import { RolesGuard } from '@modules/auth/guards/roles.guard';
 import { Throttle } from '@nestjs/throttler';
 
 @ApiTags('Comments')
@@ -61,7 +59,8 @@ export class CommentsController {
 		examples: {
 			comment_1: {
 				value: {
-					content: 'Excellent guide! Could you explain how to configure Redis TLS certificates?',
+					content:
+						'Excellent guide! Could you explain how to configure Redis TLS certificates?',
 				} as CreateRootCommentDto,
 			},
 			comment_2: {
@@ -120,6 +119,7 @@ export class CommentsController {
 		);
 	}
 
+	@Public()
 	@Get('posts/:postId/tree')
 	@ApiOperation({ summary: 'Get comment tree for a post' })
 	@ApiQuery({ name: 'offset', required: false, type: Number, example: 0 })
@@ -149,6 +149,7 @@ export class CommentsController {
 		return this.commentsService.getCommentTree(postId, offset, limit);
 	}
 
+	@Public()
 	@Get(':id/ancestors')
 	@ApiOperation({ summary: 'Get all ancestors of a comment' })
 	@ApiParam({
@@ -160,6 +161,7 @@ export class CommentsController {
 		return this.commentsService.getCommentAncestors(id);
 	}
 
+	@Public()
 	@Get(':id/descendants')
 	@ApiOperation({ summary: 'Get all descendants of a comment' })
 	@ApiParam({
@@ -216,55 +218,5 @@ export class CommentsController {
 			request.user.role?.name === USER_ROLE.ADMIN,
 		);
 		return { message: 'Comment deleted successfully' };
-	}
-
-	@Post(':id/hide')
-	@UseGuards(RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiOperation({ summary: 'Admin hide a comment' })
-	@ApiParam({ name: 'id', description: 'Comment UUID' })
-	async hideComment(
-		@Param('id') id: string,
-		@Body() body: HideCommentDto,
-		@CurrentUserId() adminId: string,
-	) {
-		return this.commentsService.hide(id, adminId, body.reason);
-	}
-
-	@Patch(':id/hide')
-	@UseGuards(RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiOperation({ summary: 'Admin hide a comment (PATCH alias)' })
-	@ApiParam({ name: 'id', description: 'Comment UUID' })
-	async hideCommentPatch(
-		@Param('id') id: string,
-		@Body() body: HideCommentDto,
-		@CurrentUserId() adminId: string,
-	) {
-		return this.hideComment(id, body, adminId);
-	}
-
-	@Post(':id/unhide')
-	@UseGuards(RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiOperation({ summary: 'Admin unhide a comment' })
-	@ApiParam({ name: 'id', description: 'Comment UUID' })
-	async unhideComment(
-		@Param('id') id: string,
-		@CurrentUserId() adminId: string,
-	) {
-		return this.commentsService.unhide(id, adminId);
-	}
-
-	@Patch(':id/unhide')
-	@UseGuards(RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiOperation({ summary: 'Admin unhide a comment (PATCH alias)' })
-	@ApiParam({ name: 'id', description: 'Comment UUID' })
-	async unhideCommentPatch(
-		@Param('id') id: string,
-		@CurrentUserId() adminId: string,
-	) {
-		return this.unhideComment(id, adminId);
 	}
 }

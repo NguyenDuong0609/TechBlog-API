@@ -69,4 +69,3 @@ export class ReactionsController {
 		return { reactionCount: count };
 	}
 }
-

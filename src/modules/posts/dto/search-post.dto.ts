@@ -18,7 +18,11 @@ export class SearchPostDto {
 	@Min(1)
 	page?: number = 1;
 
-	@ApiPropertyOptional({ example: 10, default: 10, description: 'Items per page' })
+	@ApiPropertyOptional({
+		example: 10,
+		default: 10,
+		description: 'Items per page',
+	})
 	@IsOptional()
 	@Type(() => Number)
 	@IsInt()
@@ -26,7 +30,11 @@ export class SearchPostDto {
 	@Max(100)
 	limit?: number = 10;
 
-	@ApiPropertyOptional({ example: 0, default: 0, description: 'Offset override' })
+	@ApiPropertyOptional({
+		example: 0,
+		default: 0,
+		description: 'Offset override',
+	})
 	@IsOptional()
 	@Type(() => Number)
 	@IsInt()

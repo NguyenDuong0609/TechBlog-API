@@ -30,4 +30,3 @@ export class SeriesPost extends BaseEntity {
 	@Column({ type: 'int', default: 0 })
 	order: number;
 }
-

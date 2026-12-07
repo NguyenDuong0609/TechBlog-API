@@ -79,4 +79,3 @@ export class NotificationRepository
 		return result.affected || 0;
 	}
 }
-

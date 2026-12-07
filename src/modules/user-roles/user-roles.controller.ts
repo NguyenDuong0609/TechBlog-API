@@ -44,7 +44,7 @@ const limitPaginationPipe = new ParsePaginationPipe({
 	maximum: 100,
 });
 
-@Controller('user-roles')
+@Controller('admin/user-roles')
 @ApiTags('user-roles')
 @ApiBearerAuth('token')
 @UseInterceptors(ClassSerializerInterceptor)

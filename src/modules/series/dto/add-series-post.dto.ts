@@ -43,4 +43,3 @@ export class ReorderSeriesPostsDto {
 	@IsOptional()
 	postIds?: string[];
 }
-

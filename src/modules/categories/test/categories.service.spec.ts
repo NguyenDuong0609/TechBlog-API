@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CategoriesService } from '../services/categories.service';
-import { Category } from '../entities/category.entity';
 import { Post } from '../../posts/entities/post.entity';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
@@ -12,7 +11,9 @@ describe('CategoriesService', () => {
 
 	beforeEach(async () => {
 		mockRepo = {
-			create: jest.fn().mockImplementation((dto) => Promise.resolve({ id: 'cat-1', ...dto })),
+			create: jest
+				.fn()
+				.mockImplementation((dto) => Promise.resolve({ id: 'cat-1', ...dto })),
 			findOneById: jest.fn(),
 			findBySlug: jest.fn(),
 			checkSlugExists: jest.fn().mockResolvedValue(false),
@@ -71,4 +72,3 @@ describe('CategoriesService', () => {
 		await expect(service.remove('cat-1')).rejects.toThrow(BadRequestException);
 	});
 });
-

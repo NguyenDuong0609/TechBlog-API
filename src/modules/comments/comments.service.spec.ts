@@ -106,23 +106,22 @@ describe('CommentsService', () => {
 		).rejects.toBeInstanceOf(ForbiddenException);
 	});
 
-	it.each([
-		PostStatus.DRAFT,
-		PostStatus.PENDING,
-		PostStatus.ARCHIVED,
-	])('rejects commenting on %s post with 404', async (status) => {
-		postRepository.findOneBy.mockResolvedValue({
-			id: 'post-id',
-			status,
-		});
+	it.each([PostStatus.DRAFT, PostStatus.PENDING, PostStatus.ARCHIVED])(
+		'rejects commenting on %s post with 404',
+		async (status) => {
+			postRepository.findOneBy.mockResolvedValue({
+				id: 'post-id',
+				status,
+			});
 
-		await expect(
-			service.createComment(
-				{ content: 'Sneaky comment', postId: 'post-id' },
-				'user-id',
-			),
-		).rejects.toBeInstanceOf(NotFoundException);
-	});
+			await expect(
+				service.createComment(
+					{ content: 'Sneaky comment', postId: 'post-id' },
+					'user-id',
+				),
+			).rejects.toBeInstanceOf(NotFoundException);
+		},
+	);
 
 	it('rejects commenting when post does not exist with 404', async () => {
 		postRepository.findOneBy.mockResolvedValue(null);
@@ -177,7 +176,11 @@ describe('CommentsService', () => {
 		expect(commentRepository.find).toHaveBeenNthCalledWith(
 			1,
 			expect.objectContaining({
-				where: expect.objectContaining({ postId: 'post-id', depth: 0, isHidden: false }),
+				where: expect.objectContaining({
+					postId: 'post-id',
+					depth: 0,
+					isHidden: false,
+				}),
 				skip: 20,
 				take: 10,
 			}),

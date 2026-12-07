@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SeriesService } from '../services/series.service';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
 
@@ -26,7 +26,9 @@ describe('SeriesService', () => {
 				leftJoinAndSelect: jest.fn().mockReturnThis(),
 				where: jest.fn().mockReturnThis(),
 				orderBy: jest.fn().mockReturnThis(),
-				getOne: jest.fn().mockResolvedValue({ id: 'series-1', slug: 'series-slug' }),
+				getOne: jest
+					.fn()
+					.mockResolvedValue({ id: 'series-1', slug: 'series-slug' }),
 			})),
 		};
 

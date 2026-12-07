@@ -1,4 +1,8 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+	BadRequestException,
+	ForbiddenException,
+	NotFoundException,
+} from '@nestjs/common';
 import { ChatService } from '../services/chat.service';
 
 describe('ChatService', () => {
@@ -28,7 +32,11 @@ describe('ChatService', () => {
 		};
 
 		messageRepo = {
-			create: jest.fn((dto) => ({ id: 'msg-1', ...dto, created_at: new Date() })),
+			create: jest.fn((dto) => ({
+				id: 'msg-1',
+				...dto,
+				created_at: new Date(),
+			})),
 			save: jest.fn(async (entity) => entity),
 			findOne: jest.fn(async () => null),
 			findAndCount: jest.fn(async () => [[], 0]),
@@ -107,4 +115,3 @@ describe('ChatService', () => {
 		).rejects.toThrow(ForbiddenException);
 	});
 });
-

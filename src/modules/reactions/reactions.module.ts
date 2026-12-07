@@ -12,4 +12,3 @@ import { ReactionsController } from './controllers/reactions.controller';
 	exports: [ReactionsService],
 })
 export class ReactionsModule {}
-

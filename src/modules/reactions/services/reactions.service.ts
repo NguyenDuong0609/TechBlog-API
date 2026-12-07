@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PostReaction } from '../entities/post-reaction.entity';
 import { Post } from '../../posts/entities/post.entity';
+import { PostStatus } from '@common/enums';
 import { SocketService } from '../../socket/services/socket.service';
 
 @Injectable()
@@ -26,7 +27,7 @@ export class ReactionsService {
 				const txPostRepo = manager.getRepository(Post);
 
 				const post = await txPostRepo.findOne({
-					where: { id: postId },
+					where: { id: postId, status: PostStatus.PUBLISHED },
 					select: ['id', 'reactionCount'],
 				});
 				if (!post) {
@@ -101,7 +102,7 @@ export class ReactionsService {
 
 	async getReactionCount(postId: string): Promise<number> {
 		const post = await this.postRepo.findOne({
-			where: { id: postId },
+			where: { id: postId, status: PostStatus.PUBLISHED },
 			select: ['reactionCount'],
 		});
 		return post?.reactionCount ?? 0;

@@ -4,8 +4,7 @@ import { BaseRepositoryInterface } from '@repositories/base/base.interface.repos
 import { QueryNotificationDto } from '../dto/query-notification.dto';
 import { FindAllResponse } from 'src/types/common.type';
 
-export interface NotificationsRepositoryInterface
-	extends BaseRepositoryInterface<Notification> {
+export interface NotificationsRepositoryInterface extends BaseRepositoryInterface<Notification> {
 	createMany(dtos: DeepPartial<Notification>[]): Promise<Notification[]>;
 	findByUser(
 		userId: string,
@@ -16,4 +15,3 @@ export interface NotificationsRepositoryInterface
 	markAllAsRead(userId: string): Promise<void>;
 	deleteOldReadNotifications(olderThanDays: number): Promise<number>;
 }
-

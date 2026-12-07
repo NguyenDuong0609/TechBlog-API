@@ -15,7 +15,6 @@ import {
 	ApiBearerAuth,
 	ApiOperation,
 	ApiParam,
-	ApiQuery,
 	ApiTags,
 } from '@nestjs/swagger';
 import { FollowsService } from '../services/follows.service';
@@ -177,7 +176,9 @@ export class FollowsController {
 	}
 
 	@Get('categories/:id/is-subscribed')
-	@ApiOperation({ summary: 'Check if current user is subscribed to this category (alias)' })
+	@ApiOperation({
+		summary: 'Check if current user is subscribed to this category (alias)',
+	})
 	@ApiParam({ name: 'id', description: 'Category UUID' })
 	async isSubscribedCategory(
 		@Param('id', ParseUUIDPipe) id: string,
@@ -193,4 +194,3 @@ export class FollowsController {
 		return this.followsService.getFollowedCategories(request.user.id);
 	}
 }
-

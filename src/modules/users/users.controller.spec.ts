@@ -1,5 +1,6 @@
 ﻿import { Test } from '@nestjs/testing';
 import { UsersController } from './users.controller';
+import { AdminUsersController } from './admin-users.controller';
 import { UsersService } from './users.service';
 import { createAutoMock, createUserStub } from '@test-utils';
 import { ForbiddenException } from '@nestjs/common';
@@ -9,11 +10,12 @@ import { DataSource } from 'typeorm';
 
 describe('UsersController', () => {
 	let controller: UsersController;
+	let adminController: AdminUsersController;
 	let service: jest.Mocked<UsersService>;
 
 	beforeEach(async () => {
 		const module = await Test.createTestingModule({
-			controllers: [UsersController],
+			controllers: [UsersController, AdminUsersController],
 			providers: [
 				{
 					provide: UsersService,
@@ -31,6 +33,7 @@ describe('UsersController', () => {
 		}).compile();
 
 		controller = module.get<UsersController>(UsersController);
+		adminController = module.get<AdminUsersController>(AdminUsersController);
 		service = module.get(UsersService);
 	});
 
@@ -43,7 +46,7 @@ describe('UsersController', () => {
 			service.findAllWithFilters = jest
 				.fn()
 				.mockResolvedValue({ items: [createUserStub()], total: 1 } as never);
-			const result = await controller.findAll({ page: 1, limit: 10 });
+			const result = await adminController.findAll({ page: 1, limit: 10 });
 			expect(result.items).toHaveLength(1);
 		});
 	});

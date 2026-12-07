@@ -18,4 +18,3 @@ export class QueryMessagesDto {
 	@Max(100)
 	limit?: number = 50;
 }
-

@@ -17,4 +17,3 @@ export class Tag extends BaseEntity {
 	@ManyToMany(() => Post, (post) => post.tags)
 	posts: Post[];
 }
-

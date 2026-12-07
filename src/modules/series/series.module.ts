@@ -13,4 +13,3 @@ import { SeriesController } from './controllers/series.controller';
 	exports: [SeriesService],
 })
 export class SeriesModule {}
-

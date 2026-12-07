@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+	IsNotEmpty,
+	IsOptional,
+	IsString,
+	MaxLength,
+	MinLength,
+} from 'class-validator';
 
 export class CreateSeriesDto {
 	@ApiProperty({
@@ -25,7 +31,8 @@ export class CreateSeriesDto {
 	slug?: string;
 
 	@ApiPropertyOptional({
-		example: 'Hành trình từ kiến trúc cơ bản đến triển khai Helm, Ingress và CI/CD trên K8s.',
+		example:
+			'Hành trình từ kiến trúc cơ bản đến triển khai Helm, Ingress và CI/CD trên K8s.',
 		description: 'Series description',
 	})
 	@IsOptional()
@@ -40,4 +47,3 @@ export class CreateSeriesDto {
 	@IsString()
 	coverImage?: string;
 }
-

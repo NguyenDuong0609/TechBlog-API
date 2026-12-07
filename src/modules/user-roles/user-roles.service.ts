@@ -12,7 +12,6 @@ import { DeepPartial, EntityManager, FindManyOptions } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
 import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.builder';
-import { instanceToPlain } from 'class-transformer';
 
 const USER_ROLES_CACHE_NAMESPACE = 'user-roles';
 const USER_ROLES_CACHE_TTL_MS = 60_000;

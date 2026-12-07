@@ -3,4 +3,3 @@ export enum ReactionType {
 	LOVE = 'love',
 	CLAP = 'clap',
 }
-

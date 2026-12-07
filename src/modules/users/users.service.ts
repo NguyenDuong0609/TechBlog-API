@@ -1,7 +1,6 @@
 import {
 	BadRequestException,
 	ConflictException,
-	ForbiddenException,
 	Inject,
 	Injectable,
 	NotFoundException,
@@ -22,10 +21,15 @@ import { normalizeEmail } from '../../shared/normalize-email';
 import { UserRole } from '@modules/user-roles/entities/user-role.entity';
 import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
 import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.builder';
-import { instanceToPlain } from 'class-transformer';
 
-const USERS_CACHE_NAMESPACE = 'users';
+import {
+	USERS_CACHE_NAMESPACE,
+	ADMIN_IDS_CACHE_NAMESPACE,
+} from '@modules/shared/base/cache/cache-namespaces';
+export { USERS_CACHE_NAMESPACE };
+
 const USERS_CACHE_TTL_MS = 30_000;
+const ADMIN_USERS_CACHE_TTL_MS = 10_000;
 
 @Injectable()
 export class UsersService extends BaseServiceAbstract<User> {
@@ -283,7 +287,9 @@ export class UsersService extends BaseServiceAbstract<User> {
 		return saved;
 	}
 
-	async findAllWithFilters(query: QueryUserDto): Promise<FindAllResponse<User>> {
+	async findAllWithFilters(
+		query: QueryUserDto,
+	): Promise<FindAllResponse<User>> {
 		const where: any = {};
 		if (query.role) {
 			where.role = { name: query.role };
@@ -293,15 +299,36 @@ export class UsersService extends BaseServiceAbstract<User> {
 		}
 
 		const limit = query.limit || 20;
-		const offset = query.page ? (query.page - 1) * limit : (query.offset || 0);
+		const offset = query.page ? (query.page - 1) * limit : query.offset || 0;
 
-		return this.usersRepository.findAll({
-			where,
-			skip: offset,
-			take: limit,
-			relations: ['role'],
-			order: { created_at: 'DESC' },
-		});
+		const load = () =>
+			this.usersRepository.findAll({
+				where,
+				skip: offset,
+				take: limit,
+				relations: ['role'],
+				order: { created_at: 'DESC' },
+			});
+
+		if (!this.cache) {
+			return load();
+		}
+
+		return this.cache.getOrSet(
+			USERS_CACHE_NAMESPACE,
+			AppCacheKeyBuilder.build({
+				route: '/admin/users',
+				query: {
+					role: query.role ?? '',
+					isActive: query.isActive === undefined ? '' : String(query.isActive),
+					page: query.page ?? '',
+					limit,
+					offset: query.offset ?? '',
+				},
+			}),
+			ADMIN_USERS_CACHE_TTL_MS,
+			load,
+		);
 	}
 
 	async updateRole(
@@ -337,6 +364,8 @@ export class UsersService extends BaseServiceAbstract<User> {
 		}
 
 		await this.cache?.invalidate(USERS_CACHE_NAMESPACE);
+		// Role change affects the cached admin recipient list
+		await this.cache?.invalidate(ADMIN_IDS_CACHE_NAMESPACE);
 		return saved;
 	}
 

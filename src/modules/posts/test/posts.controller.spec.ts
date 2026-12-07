@@ -8,11 +8,12 @@ jest.mock('@nestjs/bullmq', () => ({
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PostsController } from '../controllers/posts.controller';
+import { AdminPostsController } from '../controllers/admin-posts.controller';
 import { RolesGuard } from '@modules/auth/guards/roles.guard';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
 
-describe('PostsController', () => {
-	let controller: PostsController;
+describe('AdminPostsController', () => {
+	let controller: AdminPostsController;
 	let mockPostsService: any;
 	let mockAuditLog: any;
 	let mockDataSource: any;
@@ -63,21 +64,21 @@ describe('PostsController', () => {
 			}),
 		};
 
-		controller = new PostsController(
+		controller = new AdminPostsController(
 			mockPostsService,
 			mockAuditLog,
 			mockDataSource,
 		);
 	});
 
-	it('should restrict POST /posts/:id/publish to ADMIN only (AUTHOR receives 403)', () => {
+	it('should restrict admin post endpoints to ADMIN only (AUTHOR receives 403)', () => {
 		const reflector = new Reflector();
 		const guard = new RolesGuard(reflector);
 
 		const makeContext = (roleName: USER_ROLE): ExecutionContext =>
 			({
-				getHandler: () => PostsController.prototype.publish,
-				getClass: () => PostsController,
+				getHandler: () => AdminPostsController.prototype.publish,
+				getClass: () => AdminPostsController,
 				switchToHttp: () => ({
 					getRequest: () => ({
 						user: { id: 'user-1', role: { name: roleName } },
@@ -89,7 +90,7 @@ describe('PostsController', () => {
 		expect(guard.canActivate(makeContext(USER_ROLE.ADMIN))).toBe(true);
 	});
 
-	it('should enqueue fan-out only after publish transaction commits', async () => {
+	it('should notify author and enqueue fan-out only after publish transaction commits', async () => {
 		const result = await controller.publish('post-1', {
 			user: { id: 'admin-1' },
 		} as any);
@@ -100,8 +101,13 @@ describe('PostsController', () => {
 			'publishInTransaction',
 			'recordEvent',
 			'tx:commit',
-			'enqueuePostPublishedFanOut',
+			'notifyAfterApprove',
 		]);
+		expect(mockPostsService.notifyAfterApprove).toHaveBeenCalledWith(
+			expect.objectContaining({ id: 'post-1' }),
+			'admin-1',
+			true,
+		);
 	});
 
 	it('should send notifications and enqueue fan-out only after approve transaction commits', async () => {
@@ -128,7 +134,9 @@ describe('PostsController', () => {
 
 		expect(mockPostsService.notifyAfterApprove).not.toHaveBeenCalled();
 	});
+});
 
+describe('PostsController', () => {
 	it('applies @Throttle rate limit on submit endpoint', () => {
 		const limit = Reflect.getMetadata(
 			'THROTTLER:LIMITdefault',

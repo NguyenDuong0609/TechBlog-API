@@ -115,6 +115,56 @@ export class AppCacheService implements OnModuleDestroy {
 		}
 	}
 
+	/**
+	 * Generic key/value helpers for non-cache use cases (e.g. auth lockout).
+	 * All fail open: Redis errors are logged and treated as "no data".
+	 */
+	async getValue(key: string): Promise<string | null> {
+		try {
+			await this.ensureConnected();
+			return await this.redis.get(key);
+		} catch (error) {
+			this.warnCacheFailure(error);
+			return null;
+		}
+	}
+
+	async setValue(
+		key: string,
+		value: string,
+		ttlSeconds: number,
+	): Promise<void> {
+		try {
+			await this.ensureConnected();
+			await this.redis.set(key, value, 'EX', Math.floor(ttlSeconds));
+		} catch (error) {
+			this.warnCacheFailure(error);
+		}
+	}
+
+	async deleteKey(key: string): Promise<void> {
+		try {
+			await this.ensureConnected();
+			await this.redis.del(key);
+		} catch (error) {
+			this.warnCacheFailure(error);
+		}
+	}
+
+	async incrementCounter(key: string, ttlSeconds: number): Promise<number> {
+		try {
+			await this.ensureConnected();
+			const count = await this.redis.incr(key);
+			if (count === 1) {
+				await this.redis.expire(key, Math.floor(ttlSeconds));
+			}
+			return count;
+		} catch (error) {
+			this.warnCacheFailure(error);
+			return 0;
+		}
+	}
+
 	onModuleDestroy(): void {
 		this.redis.disconnect();
 	}

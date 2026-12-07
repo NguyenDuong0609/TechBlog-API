@@ -20,10 +20,11 @@ describe('Admin manifest (e2e)', () => {
 		}).compile();
 
 		app = moduleFixture.createNestApplication();
+		app.setGlobalPrefix('api/v1');
 		await app.init();
 
 		const loginResponse = await request(app.getHttpServer())
-			.post('/auth/sign-in')
+			.post('/api/v1/auth/sign-in')
 			.timeout({ response: 15_000, deadline: 20_000 })
 			.send({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
 		const loginData = unwrapResponse(loginResponse.body as unknown);
@@ -45,7 +46,7 @@ describe('Admin manifest (e2e)', () => {
 
 	it('serves a public, uncached TechBlog manifest with unique module keys', async () => {
 		const response = await request(app.getHttpServer())
-			.get('/admin/manifest')
+			.get('/api/v1/admin/manifest')
 			.timeout({ response: 15_000, deadline: 20_000 })
 			.expect(200);
 		const manifest = unwrapResponse(response.body as unknown);
@@ -68,7 +69,7 @@ describe('Admin manifest (e2e)', () => {
 
 	it('keeps every advertised module GET contract reachable for the seeded admin', async () => {
 		const manifestResponse = await request(app.getHttpServer())
-			.get('/admin/manifest')
+			.get('/api/v1/admin/manifest')
 			.timeout({ response: 15_000, deadline: 20_000 })
 			.expect(200);
 		const manifest = unwrapResponse(manifestResponse.body as unknown);
@@ -77,7 +78,7 @@ describe('Admin manifest (e2e)', () => {
 		}
 
 		const currentUserResponse = await request(app.getHttpServer())
-			.get('/users/me')
+			.get('/api/v1/users/me')
 			.set('Authorization', `Bearer ${accessToken}`)
 			.timeout({ response: 15_000, deadline: 20_000 })
 			.expect(200);

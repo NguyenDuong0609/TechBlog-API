@@ -11,7 +11,10 @@ import {
 import { NotificationType } from '@common/enums';
 
 export class CreateNotificationDto {
-	@ApiProperty({ enum: NotificationType, example: NotificationType.NEW_COMMENT })
+	@ApiProperty({
+		enum: NotificationType,
+		example: NotificationType.NEW_COMMENT,
+	})
 	@IsEnum(NotificationType)
 	type: NotificationType;
 
@@ -21,25 +24,35 @@ export class CreateNotificationDto {
 	@MaxLength(255)
 	title: string;
 
-	@ApiPropertyOptional({ example: 'John Doe commented on "Building Realtime APIs"' })
+	@ApiPropertyOptional({
+		example: 'John Doe commented on "Building Realtime APIs"',
+	})
 	@IsOptional()
 	@IsString()
 	message?: string;
 
 	@ApiPropertyOptional({
-		example: { postId: 'c3f68744-8d48-43bf-939e-4e6ad9d7e35b', postSlug: 'building-realtime-apis' },
+		example: {
+			postId: 'c3f68744-8d48-43bf-939e-4e6ad9d7e35b',
+			postSlug: 'building-realtime-apis',
+		},
 	})
 	@IsOptional()
 	@IsObject()
 	data?: Record<string, any>;
 
-	@ApiProperty({ example: 'c3f68744-8d48-43bf-939e-4e6ad9d7e35b', description: 'Recipient user ID' })
+	@ApiProperty({
+		example: 'c3f68744-8d48-43bf-939e-4e6ad9d7e35b',
+		description: 'Recipient user ID',
+	})
 	@IsUUID('4')
 	userId: string;
 
-	@ApiPropertyOptional({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', description: 'Actor user ID' })
+	@ApiPropertyOptional({
+		example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+		description: 'Actor user ID',
+	})
 	@IsOptional()
 	@IsUUID('4')
 	actorId?: string;
 }
-

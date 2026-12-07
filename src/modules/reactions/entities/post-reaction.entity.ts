@@ -25,4 +25,3 @@ export class PostReaction extends BaseEntity {
 	@Column({ type: 'varchar', length: 20, default: 'like' })
 	type: string;
 }
-

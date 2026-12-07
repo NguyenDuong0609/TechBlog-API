@@ -45,4 +45,3 @@ export class CategoryRepository
 		await this.categoryRepository.decrement({ id }, 'postCount', step);
 	}
 }
-

@@ -8,6 +8,7 @@ import { Tag } from '../tags/entities/tag.entity';
 import { User } from '../users/entities/user.entity';
 import { PostsService } from './services/posts.service';
 import { PostsController } from './controllers/posts.controller';
+import { AdminPostsController } from './controllers/admin-posts.controller';
 import { AuthorsController } from './controllers/authors.controller';
 import { PostRepository } from '@repositories/post.repository';
 import { AuditLogModule } from 'src/observability/audit-log.module';
@@ -34,7 +35,7 @@ import { QueueModule } from '../queue/queue.module';
 		FollowsModule,
 		forwardRef(() => QueueModule),
 	],
-	controllers: [PostsController, AuthorsController],
+	controllers: [PostsController, AdminPostsController, AuthorsController],
 	providers: [
 		PostsService,
 		{ provide: 'PostsRepositoryInterface', useClass: PostRepository },

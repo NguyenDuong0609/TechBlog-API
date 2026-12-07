@@ -15,4 +15,3 @@ import { DashboardController } from './controllers/dashboard.controller';
 	exports: [DashboardService],
 })
 export class DashboardModule {}
-

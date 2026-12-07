@@ -23,6 +23,7 @@ import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.bui
 import { FindAllResponse } from 'src/types/common.type';
 import { NotificationType } from '@common/enums';
 import { User } from '../../users/entities/user.entity';
+import { MetricsRegistry } from 'src/observability/metrics.registry';
 
 export interface EmailQueueDispatcherInterface {
 	addEmailJob(data: any): Promise<string>;
@@ -34,7 +35,6 @@ const NOTIFICATIONS_CACHE_TTL_MS = 15_000;
 const EMAIL_NOTIFICATION_TYPES = new Set<NotificationType>([
 	NotificationType.POST_APPROVED,
 	NotificationType.POST_REJECTED,
-	NotificationType.NEW_POST_FROM_FOLLOWING,
 	NotificationType.REPLY,
 ]);
 
@@ -59,6 +59,8 @@ export class NotificationsService extends BaseServiceAbstract<Notification> {
 		@Optional()
 		@InjectRepository(NotificationPreference)
 		private readonly preferenceRepository?: Repository<NotificationPreference>,
+		@Optional()
+		private readonly metrics?: MetricsRegistry,
 	) {
 		super(notificationRepository);
 	}
@@ -81,6 +83,7 @@ export class NotificationsService extends BaseServiceAbstract<Notification> {
 				...dto,
 				isRead: false,
 			});
+			this.metrics?.recordNotificationCreated(String(dto.type), 'in_app');
 			this.emitRealtime(notification);
 			await this.cache?.invalidate(NOTIFICATIONS_CACHE_NAMESPACE);
 		}
@@ -89,6 +92,7 @@ export class NotificationsService extends BaseServiceAbstract<Notification> {
 			emailEnabled &&
 			EMAIL_NOTIFICATION_TYPES.has(dto.type as NotificationType)
 		) {
+			this.metrics?.recordNotificationCreated(String(dto.type), 'email');
 			this.enqueueEmails([
 				notification ??
 					({
@@ -148,6 +152,10 @@ export class NotificationsService extends BaseServiceAbstract<Notification> {
 						);
 
 			for (const notification of notifications) {
+				this.metrics?.recordNotificationCreated(
+					String(notification.type),
+					'in_app',
+				);
 				this.emitRealtime(notification);
 			}
 			await this.cache?.invalidate(NOTIFICATIONS_CACHE_NAMESPACE);
@@ -157,6 +165,9 @@ export class NotificationsService extends BaseServiceAbstract<Notification> {
 			const pref = prefMap.get(`${n.userId}:${n.type}`);
 			return pref?.emailEnabled ?? true;
 		});
+		for (const item of [...emailTargets, ...emailOnlyItems]) {
+			this.metrics?.recordNotificationCreated(String(item.type), 'email');
+		}
 		this.enqueueEmails([...emailTargets, ...emailOnlyItems]);
 
 		return notifications;
@@ -431,6 +442,7 @@ export class NotificationsService extends BaseServiceAbstract<Notification> {
 			);
 		}
 		await this.cache?.invalidate(NOTIFICATIONS_CACHE_NAMESPACE);
+		this.metrics?.recordNotificationRead();
 		return true;
 	}
 

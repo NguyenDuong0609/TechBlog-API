@@ -39,17 +39,27 @@ import { PostLevel, PostStatus, NotificationType } from '@common/enums';
 import { FindAllResponse } from 'src/types/common.type';
 import { TagsService } from '../../tags/services/tags.service';
 import { NotificationsService } from '../../notifications/services/notifications.service';
+import { CATEGORIES_CACHE_NAMESPACE } from '../../categories/services/categories.service';
+import { TAGS_CACHE_NAMESPACE } from '../../tags/services/tags.service';
 import { QueueService } from '../../queue/queue.service';
 import {
 	assertTransition,
 	extractRoleName,
 } from '../state-machine/post-status.state-machine';
 
-export const POSTS_CACHE_NAMESPACE = 'posts';
+import {
+	POSTS_CACHE_NAMESPACE,
+	ADMIN_IDS_CACHE_NAMESPACE,
+	USERS_CACHE_NAMESPACE,
+} from '../../shared/base/cache/cache-namespaces';
+export { POSTS_CACHE_NAMESPACE, ADMIN_IDS_CACHE_NAMESPACE };
+
 const POSTS_CACHE_TTL_MS = 30_000;
-const ADMIN_IDS_CACHE_NAMESPACE = 'admin-users';
+const PRIVATE_POSTS_CACHE_TTL_MS = 10_000;
+const ADMIN_POSTS_CACHE_TTL_MS = 10_000;
 const ADMIN_IDS_CACHE_TTL_MS = 60_000;
 const PENDING_COUNT_CACHE_TTL_MS = 15_000;
+const POST_DETAIL_CACHE_TTL_MS = 15_000;
 
 @Injectable()
 export class PostsService extends BaseServiceAbstract<Post> {
@@ -384,6 +394,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		}
 
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+		await this.invalidateAggregateCountCaches();
 	}
 
 	async restoreInTransaction(
@@ -428,6 +439,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		);
 
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+		await this.invalidateAggregateCountCaches();
 		return post;
 	}
 
@@ -561,6 +573,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		);
 		await this.createRevision(saved, currentUser.id, manager);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+		await this.invalidateAggregateCountCaches();
 
 		return { post: saved, isFirstPublish };
 	}
@@ -616,6 +629,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		);
 		await this.createRevision(updated, currentUser.id, manager);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+		await this.invalidateAggregateCountCaches();
 
 		if (
 			currentUser.id !== post.authorId &&
@@ -686,6 +700,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		);
 		await this.createRevision(saved, adminId, manager);
 		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+		await this.invalidateAggregateCountCaches();
 
 		return { post: saved, isFirstPublish };
 	}
@@ -902,6 +917,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 				);
 				await this.createRevision(saved, post.approvedById, manager);
 				await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
+				await this.invalidateAggregateCountCaches();
 
 				return { post: saved, isFirstPublish };
 			},
@@ -949,6 +965,7 @@ export class PostsService extends BaseServiceAbstract<Post> {
 					categoryId: query.categoryId ?? '',
 					tag: query.tag ?? '',
 					level: query.level ?? '',
+					authorId: query.authorId ?? '',
 					search: query.search ?? '',
 					sort: query.sort ?? 'newest',
 					isFeatured: query.isFeatured ? '1' : '',
@@ -1078,11 +1095,37 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`;
 	}
 
+	private async invalidateAggregateCountCaches(): Promise<void> {
+		await this.cache?.invalidate(USERS_CACHE_NAMESPACE);
+		await this.cache?.invalidate(CATEGORIES_CACHE_NAMESPACE);
+		await this.cache?.invalidate(TAGS_CACHE_NAMESPACE);
+	}
+
+	private async getPostDetailCached(
+		cacheKey: string,
+		loader: () => Promise<Post | null>,
+	): Promise<Post | null> {
+		if (!this.cache) {
+			return loader();
+		}
+		return this.cache.getOrSet(
+			POSTS_CACHE_NAMESPACE,
+			AppCacheKeyBuilder.build({
+				route: '/posts/detail',
+				params: { key: cacheKey },
+			}),
+			POST_DETAIL_CACHE_TTL_MS,
+			loader,
+		);
+	}
+
 	async findBySlug(
 		slug: string,
 		viewer?: { userId?: string; ip?: string },
 	): Promise<Post> {
-		const post = await this.postsRepository.findBySlug(slug);
+		const post = await this.getPostDetailCached(`slug:${slug}`, () =>
+			this.postsRepository.findBySlug(slug),
+		);
 		if (!post || post.status !== PostStatus.PUBLISHED) {
 			throw new NotFoundException(`Post with slug "${slug}" not found`);
 		}
@@ -1103,9 +1146,11 @@ export class PostsService extends BaseServiceAbstract<Post> {
 				identifier,
 			);
 		if (isUUID) {
-			const post = await this.postsRepository.findOneById(identifier, {
-				relations: ['category', 'tags'],
-			});
+			const post = await this.getPostDetailCached(`id:${identifier}`, () =>
+				this.postsRepository.findOneById(identifier, {
+					relations: ['category', 'tags'],
+				}),
+			);
 			if (post && post.status === PostStatus.PUBLISHED) {
 				if (await this.shouldCountView(post.id, viewer)) {
 					this.postsRepository.incrementView(post.id).catch(() => {});
@@ -1149,7 +1194,26 @@ export class PostsService extends BaseServiceAbstract<Post> {
 		authorId: string,
 		query: QueryPostDto,
 	): Promise<FindAllResponse<Post>> {
-		return this.postsRepository.findMyPosts(authorId, query);
+		if (!this.cache) {
+			return this.postsRepository.findMyPosts(authorId, query);
+		}
+
+		return this.cache.getOrSet(
+			POSTS_CACHE_NAMESPACE,
+			AppCacheKeyBuilder.build({
+				route: '/posts/my',
+				params: { authorId },
+				query: {
+					status: query.status ?? '',
+					categoryId: query.categoryId ?? '',
+					search: query.search ?? '',
+					offset: query.offset ?? 0,
+					limit: query.limit ?? 10,
+				},
+			}),
+			PRIVATE_POSTS_CACHE_TTL_MS,
+			() => this.postsRepository.findMyPosts(authorId, query),
+		);
 	}
 
 	async findMyPostById(id: string, authorId: string): Promise<Post> {
@@ -1166,7 +1230,27 @@ export class PostsService extends BaseServiceAbstract<Post> {
 	}
 
 	async findAllAdmin(query: QueryPostDto): Promise<FindAllResponse<Post>> {
-		return this.postsRepository.findAllAdmin(query);
+		if (!this.cache) {
+			return this.postsRepository.findAllAdmin(query);
+		}
+
+		return this.cache.getOrSet(
+			POSTS_CACHE_NAMESPACE,
+			AppCacheKeyBuilder.build({
+				route: '/admin/posts',
+				query: {
+					status: query.status ?? '',
+					authorId: query.authorId ?? '',
+					categoryId: query.categoryId ?? '',
+					search: query.search ?? '',
+					sort: query.sort ?? '',
+					offset: query.offset ?? 0,
+					limit: query.limit ?? 10,
+				},
+			}),
+			ADMIN_POSTS_CACHE_TTL_MS,
+			() => this.postsRepository.findAllAdmin(query),
+		);
 	}
 
 	async getPendingCount(): Promise<{ count: number }> {
@@ -1379,9 +1463,12 @@ export class PostsService extends BaseServiceAbstract<Post> {
 
 	private signPreviewPayload(payloadB64: string): string {
 		const secret =
-			process.env.POST_PREVIEW_SECRET ||
-			process.env.JWT_ACCESS_TOKEN_SECRET ||
-			'dev-preview-secret';
+			process.env.POST_PREVIEW_SECRET || process.env.JWT_ACCESS_TOKEN_SECRET;
+		if (!secret) {
+			throw new Error(
+				'POST_PREVIEW_SECRET or JWT_ACCESS_TOKEN_SECRET must be configured',
+			);
+		}
 		return crypto
 			.createHmac('sha256', secret)
 			.update(payloadB64)

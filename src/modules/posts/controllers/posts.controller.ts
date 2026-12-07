@@ -29,8 +29,6 @@ import { CreatePostDto } from '../dto/create-post.dto';
 import { UpdatePostDto } from '../dto/update-post.dto';
 import { QueryPostDto } from '../dto/query-post.dto';
 import { SearchPostDto } from '../dto/search-post.dto';
-import { RejectPostDto } from '../dto/approve-reject.dto';
-import { SchedulePostDto } from '../dto/schedule-post.dto';
 import { JwtAccessTokenGuard } from '@modules/auth/guards/jwt-access-token.guard';
 import { RolesGuard } from '@modules/auth/guards/roles.guard';
 import { Roles } from 'src/decorators/roles.decorator';
@@ -85,26 +83,6 @@ export class PostsController {
 		@Req() request: RequestWithUser,
 	) {
 		return this.postsService.findMyPostById(id, request.user.id);
-	}
-
-	// 4. ADMIN: LIST ALL POSTS (ALL STATUSES)
-	@Get('admin')
-	@ApiBearerAuth('token')
-	@UseGuards(JwtAccessTokenGuard, RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiOperation({ summary: 'Admin get all posts across all statuses' })
-	async findAllAdmin(@Query() query: QueryPostDto) {
-		return this.postsService.findAllAdmin(query);
-	}
-
-	// 4b. ADMIN: PENDING POSTS COUNT
-	@Get('admin/pending-count')
-	@ApiBearerAuth('token')
-	@UseGuards(JwtAccessTokenGuard, RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiOperation({ summary: 'Admin get count of posts pending review' })
-	async getPendingCount() {
-		return this.postsService.getPendingCount();
 	}
 
 	// 5. FULL-TEXT SEARCH
@@ -450,47 +428,6 @@ export class PostsController {
 		return post;
 	}
 
-	// 10. PUBLISH POST (DIRECT PUBLISH - ADMIN ONLY)
-	@Post(':id/publish')
-	@ApiBearerAuth('token')
-	@UseGuards(JwtAccessTokenGuard, RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiSuccessMessage('POST_PUBLISHED')
-	@ApiOperation({
-		summary: 'Admin publish post directly (DRAFT/PENDING -> PUBLISHED)',
-	})
-	@ApiParam({ name: 'id', description: 'Post UUID' })
-	async publish(
-		@Param('id', ParseUUIDPipe) id: string,
-		@Req() request: RequestWithUser,
-	) {
-		const { post, isFirstPublish } = await this.dataSource.transaction(
-			async (manager) => {
-				const result = await this.postsService.publishInTransaction(
-					id,
-					request.user,
-					manager,
-				);
-				await this.auditLog.recordEvent(
-					{
-						eventType: 'business',
-						action: 'POST_PUBLISHED',
-						actorUserId: request.user.id,
-						resourceType: 'Post',
-						resourceId: id,
-					},
-					manager,
-				);
-				return result;
-			},
-		);
-
-		if (isFirstPublish) {
-			await this.postsService.enqueuePostPublishedFanOut(post.id);
-		}
-		return post;
-	}
-
 	// 11. ARCHIVE POST
 	@Post(':id/archive')
 	@ApiBearerAuth('token')
@@ -525,172 +462,4 @@ export class PostsController {
 		await this.postsService.notifyAuthorArchived(post, request.user.id);
 		return post;
 	}
-
-	// 12. ADMIN APPROVE
-	@Post(':id/approve')
-	@ApiBearerAuth('token')
-	@UseGuards(JwtAccessTokenGuard, RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiSuccessMessage('POST_APPROVED')
-	@ApiOperation({
-		summary: 'Admin approve pending post (PENDING -> PUBLISHED)',
-	})
-	@ApiParam({ name: 'id', description: 'Post UUID' })
-	async approve(
-		@Param('id', ParseUUIDPipe) id: string,
-		@Req() request: RequestWithUser,
-	) {
-		const { post, isFirstPublish } = await this.dataSource.transaction(
-			async (manager) => {
-				const result = await this.postsService.approveInTransaction(
-					id,
-					request.user.id,
-					manager,
-				);
-				await this.auditLog.recordEvent(
-					{
-						eventType: 'business',
-						action: 'POST_APPROVED',
-						actorUserId: request.user.id,
-						resourceType: 'Post',
-						resourceId: id,
-					},
-					manager,
-				);
-				return result;
-			},
-		);
-
-		await this.postsService.notifyAfterApprove(
-			post,
-			request.user.id,
-			isFirstPublish,
-		);
-		return post;
-	}
-
-	// 13. ADMIN REJECT
-	@Post(':id/reject')
-	@ApiBearerAuth('token')
-	@UseGuards(JwtAccessTokenGuard, RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiSuccessMessage('POST_REJECTED')
-	@ApiOperation({ summary: 'Admin reject pending post with reason' })
-	@ApiParam({ name: 'id', description: 'Post UUID' })
-	@ApiBody({ type: RejectPostDto })
-	async reject(
-		@Param('id', ParseUUIDPipe) id: string,
-		@Body() rejectDto: RejectPostDto,
-		@Req() request: RequestWithUser,
-	) {
-		const post = await this.dataSource.transaction(async (manager) => {
-			const rejected = await this.postsService.rejectInTransaction(
-				id,
-				request.user.id,
-				rejectDto.reason,
-				manager,
-			);
-			await this.auditLog.recordEvent(
-				{
-					eventType: 'business',
-					action: 'POST_REJECTED',
-					actorUserId: request.user.id,
-					resourceType: 'Post',
-					resourceId: id,
-					metadata: { reason: rejectDto.reason },
-				},
-				manager,
-			);
-			return rejected;
-		});
-
-		await this.postsService.notifyAfterReject(
-			post,
-			request.user.id,
-			rejectDto.reason,
-		);
-		return post;
-	}
-
-	// 14. ADMIN SCHEDULE PUBLISH
-	@Post(':id/schedule')
-	@ApiBearerAuth('token')
-	@UseGuards(JwtAccessTokenGuard, RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiSuccessMessage('POST_UPDATED')
-	@ApiOperation({ summary: 'Admin schedule post for future publication' })
-	@ApiParam({ name: 'id', description: 'Post UUID' })
-	@ApiBody({ type: SchedulePostDto })
-	async schedule(
-		@Param('id', ParseUUIDPipe) id: string,
-		@Body() scheduleDto: SchedulePostDto,
-		@Req() request: RequestWithUser,
-	) {
-		const { post, scheduledAt } = await this.dataSource.transaction(
-			async (manager) => {
-				const result = await this.postsService.scheduleInTransaction(
-					id,
-					scheduleDto.scheduledAt,
-					request.user.id,
-					manager,
-				);
-				await this.auditLog.recordEvent(
-					{
-						eventType: 'business',
-						action: 'POST_SCHEDULED',
-						actorUserId: request.user.id,
-						resourceType: 'Post',
-						resourceId: id,
-						metadata: { scheduledAt: scheduledAtIso(result.scheduledAt) },
-					},
-					manager,
-				);
-				return result;
-			},
-		);
-
-		await this.postsService.schedulePublishJob(post.id, scheduledAt);
-		return post;
-	}
-
-	// 15. ADMIN CANCEL SCHEDULE
-	@Post(':id/cancel-schedule')
-	@ApiBearerAuth('token')
-	@UseGuards(JwtAccessTokenGuard, RolesGuard)
-	@Roles(USER_ROLE.ADMIN)
-	@ApiSuccessMessage('POST_UPDATED')
-	@ApiOperation({
-		summary: 'Admin cancel scheduled publication (SCHEDULED -> DRAFT)',
-	})
-	@ApiParam({ name: 'id', description: 'Post UUID' })
-	async cancelSchedule(
-		@Param('id', ParseUUIDPipe) id: string,
-		@Req() request: RequestWithUser,
-	) {
-		const post = await this.dataSource.transaction(async (manager) => {
-			const updated = await this.postsService.cancelScheduleInTransaction(
-				id,
-				request.user.id,
-				manager,
-			);
-			await this.auditLog.recordEvent(
-				{
-					eventType: 'business',
-					action: 'POST_SCHEDULE_CANCELLED',
-					actorUserId: request.user.id,
-					resourceType: 'Post',
-					resourceId: id,
-				},
-				manager,
-			);
-			return updated;
-		});
-
-		await this.postsService.cancelScheduledJobIfAny(id);
-		return post;
-	}
-}
-
-function scheduledAtIso(d: Date): string {
-	return d instanceof Date ? d.toISOString() : String(d);
 }

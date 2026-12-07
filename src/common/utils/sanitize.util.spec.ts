@@ -98,7 +98,10 @@ describe('sanitize.util', () => {
 		});
 
 		it('rejects documents exceeding maxDepth or maxSizeBytes', () => {
-			let nested: any = { type: 'paragraph', content: [{ type: 'text', text: 'x' }] };
+			let nested: any = {
+				type: 'paragraph',
+				content: [{ type: 'text', text: 'x' }],
+			};
 			for (let i = 0; i < 30; i++) {
 				nested = { type: 'blockquote', content: [nested] };
 			}
@@ -110,7 +113,12 @@ describe('sanitize.util', () => {
 				sanitizeTipTapDoc(
 					{
 						type: 'doc',
-						content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a'.repeat(500) }] }],
+						content: [
+							{
+								type: 'paragraph',
+								content: [{ type: 'text', text: 'a'.repeat(500) }],
+							},
+						],
 					},
 					{ maxSizeBytes: 100 },
 				),

@@ -7,7 +7,7 @@ import {
 	Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DeepPartial, EntityManager, FindManyOptions, Repository } from 'typeorm';
+import { EntityManager, FindManyOptions, Repository } from 'typeorm';
 import { BaseServiceAbstract } from 'src/services/base/base.abstract.service';
 import { Category } from '../entities/category.entity';
 import { CategoriesRepositoryInterface } from '../interfaces/categories.interface';
@@ -142,7 +142,11 @@ export class CategoriesService extends BaseServiceAbstract<Category> {
 		let slug = existing.slug;
 		if (updateDto.slug && updateDto.slug !== existing.slug) {
 			slug = await this.ensureUniqueSlug(updateDto.slug, id);
-		} else if (updateDto.name && updateDto.name !== existing.name && !updateDto.slug) {
+		} else if (
+			updateDto.name &&
+			updateDto.name !== existing.name &&
+			!updateDto.slug
+		) {
 			slug = await this.generateSlug(updateDto.name, id);
 		}
 
@@ -169,7 +173,11 @@ export class CategoriesService extends BaseServiceAbstract<Category> {
 		let slug = existing.slug;
 		if (updateDto.slug && updateDto.slug !== existing.slug) {
 			slug = await this.ensureUniqueSlug(updateDto.slug, id);
-		} else if (updateDto.name && updateDto.name !== existing.name && !updateDto.slug) {
+		} else if (
+			updateDto.name &&
+			updateDto.name !== existing.name &&
+			!updateDto.slug
+		) {
 			slug = await this.generateSlug(updateDto.name, id);
 		}
 
@@ -222,7 +230,10 @@ export class CategoriesService extends BaseServiceAbstract<Category> {
 		await this.cache?.invalidate(CATEGORIES_CACHE_NAMESPACE);
 	}
 
-	private async generateSlug(name: string, excludeId?: string): Promise<string> {
+	private async generateSlug(
+		name: string,
+		excludeId?: string,
+	): Promise<string> {
 		return generateUniqueSlug(name, (s) =>
 			this.categoryRepository.checkSlugExists(s, excludeId),
 		);
@@ -232,11 +243,13 @@ export class CategoriesService extends BaseServiceAbstract<Category> {
 		slug: string,
 		excludeId?: string,
 	): Promise<string> {
-		const exists = await this.categoryRepository.checkSlugExists(slug, excludeId);
+		const exists = await this.categoryRepository.checkSlugExists(
+			slug,
+			excludeId,
+		);
 		if (exists) {
 			throw new ConflictException(`Category slug "${slug}" is already in use`);
 		}
 		return slug;
 	}
 }
-

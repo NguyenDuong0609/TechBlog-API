@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
+import { AdminUsersController } from './admin-users.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
 import { UsersRepository } from '@repositories/users.repository';
@@ -15,7 +16,7 @@ import { AuditLogModule } from '../../observability/audit-log.module';
 		UserRolesModule,
 		AuditLogModule,
 	],
-	controllers: [UsersController],
+	controllers: [UsersController, AdminUsersController],
 	providers: [
 		UsersService,
 		{ provide: 'UsersRepositoryInterface', useClass: UsersRepository },

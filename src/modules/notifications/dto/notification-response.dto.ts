@@ -16,7 +16,10 @@ export class NotificationResponseDto {
 	@ApiProperty({ example: 'd4e5f6a7-b8c9-0123-def4-567890abcdef' })
 	id: string;
 
-	@ApiProperty({ enum: NotificationType, example: NotificationType.NEW_COMMENT })
+	@ApiProperty({
+		enum: NotificationType,
+		example: NotificationType.NEW_COMMENT,
+	})
 	type: NotificationType;
 
 	@ApiProperty({ example: 'New comment on your post' })
@@ -25,7 +28,9 @@ export class NotificationResponseDto {
 	@ApiPropertyOptional({ example: 'John Doe commented on your post' })
 	message?: string;
 
-	@ApiPropertyOptional({ example: { postId: 'post-uuid', postSlug: 'post-slug' } })
+	@ApiPropertyOptional({
+		example: { postId: 'post-uuid', postSlug: 'post-slug' },
+	})
 	data?: Record<string, any>;
 
 	@ApiProperty({ example: false })
@@ -40,4 +45,3 @@ export class NotificationResponseDto {
 	@ApiProperty({ example: '2026-10-01T00:00:00.000Z' })
 	created_at: Date;
 }
-

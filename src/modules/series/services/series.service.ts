@@ -1,12 +1,12 @@
 import {
-	BadRequestException,
 	ConflictException,
 	ForbiddenException,
 	Injectable,
 	NotFoundException,
+	Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { Series } from '../entities/series.entity';
 import { SeriesPost } from '../entities/series-post.entity';
 import { Post } from '../../posts/entities/post.entity';
@@ -14,6 +14,11 @@ import { CreateSeriesDto } from '../dto/create-series.dto';
 import { UpdateSeriesDto } from '../dto/update-series.dto';
 import { generateUniqueSlug } from '@common/utils';
 import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
+import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
+import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.builder';
+
+const SERIES_CACHE_NAMESPACE = 'series';
+const SERIES_CACHE_TTL_MS = 60_000;
 
 @Injectable()
 export class SeriesService {
@@ -24,6 +29,7 @@ export class SeriesService {
 		private readonly seriesPostRepo: Repository<SeriesPost>,
 		@InjectRepository(Post)
 		private readonly postRepo: Repository<Post>,
+		@Optional() private readonly cache?: AppCacheService,
 	) {}
 
 	async create(dto: CreateSeriesDto, authorId: string): Promise<Series> {
@@ -38,7 +44,9 @@ export class SeriesService {
 			postCount: 0,
 		});
 
-		return this.seriesRepo.save(series);
+		const saved = await this.seriesRepo.save(series);
+		await this.invalidateCache();
+		return saved;
 	}
 
 	async update(
@@ -61,7 +69,9 @@ export class SeriesService {
 		}
 
 		Object.assign(series, { ...dto, slug });
-		return this.seriesRepo.save(series);
+		const saved = await this.seriesRepo.save(series);
+		await this.invalidateCache();
+		return saved;
 	}
 
 	async remove(
@@ -75,6 +85,7 @@ export class SeriesService {
 
 		this.assertOwnershipOrAdmin(series, currentUser);
 		await this.seriesRepo.softRemove(series);
+		await this.invalidateCache();
 	}
 
 	async findMySeries(authorId: string): Promise<Series[]> {
@@ -84,28 +95,62 @@ export class SeriesService {
 		});
 	}
 
-	async findAll(options?: { skip?: number; take?: number }): Promise<[Series[], number]> {
-		return this.seriesRepo.findAndCount({
-			skip: options?.skip ?? 0,
-			take: options?.take ?? 10,
-			order: { created_at: 'DESC' },
-			relations: ['author'],
-		});
+	async findAll(options?: {
+		skip?: number;
+		take?: number;
+	}): Promise<[Series[], number]> {
+		const load = () =>
+			this.seriesRepo.findAndCount({
+				skip: options?.skip ?? 0,
+				take: options?.take ?? 10,
+				order: { created_at: 'DESC' },
+				relations: ['author'],
+			});
+
+		if (!this.cache) {
+			return load();
+		}
+
+		const [items, total] = await this.cache.getOrSet(
+			SERIES_CACHE_NAMESPACE,
+			AppCacheKeyBuilder.build({
+				route: '/series',
+				params: { skip: options?.skip ?? 0, take: options?.take ?? 10 },
+			}),
+			SERIES_CACHE_TTL_MS,
+			load,
+		);
+		return [items as Series[], total as number];
 	}
 
 	async findBySlug(slug: string) {
-		const series = await this.seriesRepo
-			.createQueryBuilder('series')
-			.leftJoinAndSelect('series.author', 'author')
-			.leftJoinAndSelect('series.seriesPosts', 'seriesPost')
-			.leftJoinAndSelect('seriesPost.post', 'post')
-			.where('series.slug = :slug', { slug })
-			.orderBy('seriesPost.order', 'ASC')
-			.getOne();
+		const load = async () => {
+			const series = await this.seriesRepo
+				.createQueryBuilder('series')
+				.leftJoinAndSelect('series.author', 'author')
+				.leftJoinAndSelect('series.seriesPosts', 'seriesPost')
+				.leftJoinAndSelect('seriesPost.post', 'post')
+				.where('series.slug = :slug', { slug })
+				.orderBy('seriesPost.order', 'ASC')
+				.getOne();
 
-		if (!series) {
-			throw new NotFoundException(`Series with slug "${slug}" not found`);
-		}
+			if (!series) {
+				throw new NotFoundException(`Series with slug "${slug}" not found`);
+			}
+			return series;
+		};
+
+		const series = this.cache
+			? ((await this.cache.getOrSet(
+					SERIES_CACHE_NAMESPACE,
+					AppCacheKeyBuilder.build({
+						route: '/series/:slug',
+						params: { slug },
+					}),
+					SERIES_CACHE_TTL_MS,
+					load,
+				)) as Series)
+			: await load();
 
 		const posts = (series.seriesPosts || [])
 			.map((sp) => ({
@@ -161,8 +206,12 @@ export class SeriesService {
 			currentOrder: currentIndex + 1,
 			totalPosts: posts.length,
 			currentPost,
-			prevPost: prevPost ? { title: prevPost.title, slug: prevPost.slug } : null,
-			nextPost: nextPost ? { title: nextPost.title, slug: nextPost.slug } : null,
+			prevPost: prevPost
+				? { title: prevPost.title, slug: prevPost.slug }
+				: null,
+			nextPost: nextPost
+				? { title: nextPost.title, slug: nextPost.slug }
+				: null,
 			posts,
 		};
 	}
@@ -208,7 +257,9 @@ export class SeriesService {
 			await this.seriesRepo.increment({ id: seriesId }, 'postCount', 1);
 		}
 
-		return this.seriesPostRepo.save(sp);
+		const saved = await this.seriesPostRepo.save(sp);
+		await this.invalidateCache();
+		return saved;
 	}
 
 	async removePostFromSeries(
@@ -235,6 +286,7 @@ export class SeriesService {
 				})
 				.where('id = :id', { id: seriesId })
 				.execute();
+			await this.invalidateCache();
 		}
 	}
 
@@ -253,11 +305,13 @@ export class SeriesService {
 
 		for (let i = 0; i < orderedPostIds.length; i += 1) {
 			const postId = orderedPostIds[i];
-			await this.seriesPostRepo.update(
-				{ seriesId, postId },
-				{ order: i + 1 },
-			);
+			await this.seriesPostRepo.update({ seriesId, postId }, { order: i + 1 });
 		}
+		await this.invalidateCache();
+	}
+
+	private async invalidateCache(): Promise<void> {
+		await this.cache?.invalidate(SERIES_CACHE_NAMESPACE);
 	}
 
 	private assertOwnershipOrAdmin(
@@ -271,10 +325,16 @@ export class SeriesService {
 		}
 	}
 
-	private async generateSlug(title: string, excludeId?: string): Promise<string> {
+	private async generateSlug(
+		title: string,
+		excludeId?: string,
+	): Promise<string> {
 		return generateUniqueSlug(title, async (s) => {
 			const count = await this.seriesRepo.count({
-				where: { slug: s },
+				where: {
+					slug: s,
+					...(excludeId ? { id: Not(excludeId) } : {}),
+				},
 			});
 			return count > 0;
 		});
@@ -285,7 +345,10 @@ export class SeriesService {
 		excludeId?: string,
 	): Promise<string> {
 		const count = await this.seriesRepo.count({
-			where: { slug },
+			where: {
+				slug,
+				...(excludeId ? { id: Not(excludeId) } : {}),
+			},
 		});
 		if (count > 0) {
 			throw new ConflictException(`Series slug "${slug}" already exists`);
@@ -293,4 +356,3 @@ export class SeriesService {
 		return slug;
 	}
 }
-

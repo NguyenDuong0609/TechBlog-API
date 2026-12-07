@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+	IsNotEmpty,
+	IsOptional,
+	IsString,
+	MaxLength,
+	MinLength,
+} from 'class-validator';
 
 export class CreateCategoryDto {
 	@ApiProperty({
@@ -25,7 +31,8 @@ export class CreateCategoryDto {
 	slug?: string;
 
 	@ApiPropertyOptional({
-		example: 'Articles and deep dives on backend architecture, NestJS, Go, and distributed systems.',
+		example:
+			'Articles and deep dives on backend architecture, NestJS, Go, and distributed systems.',
 		description: 'Category description',
 	})
 	@IsOptional()
@@ -50,4 +57,3 @@ export class CreateCategoryDto {
 	@MaxLength(100)
 	icon?: string;
 }
-

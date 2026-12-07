@@ -1,6 +1,14 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+	IsBoolean,
+	IsEnum,
+	IsInt,
+	IsOptional,
+	IsString,
+	Max,
+	Min,
+} from 'class-validator';
 import { USER_ROLE } from '../../user-roles/entities/user-role.entity';
 
 export class QueryUserDto {
@@ -42,4 +50,3 @@ export class QueryUserDto {
 	@IsString()
 	search?: string;
 }
-

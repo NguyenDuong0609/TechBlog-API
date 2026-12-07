@@ -65,7 +65,10 @@ describe('FollowsService', () => {
 	});
 
 	it('should return true without duplicate if already following', async () => {
-		userFollowRepo.findOneBy.mockResolvedValueOnce({ followerId: 'user-1', followingId: 'user-2' });
+		userFollowRepo.findOneBy.mockResolvedValueOnce({
+			followerId: 'user-1',
+			followingId: 'user-2',
+		});
 		const result = await service.followUser('user-1', 'user-2');
 		expect(result).toBe(true);
 		expect(userFollowRepo.save).not.toHaveBeenCalled();
@@ -74,7 +77,10 @@ describe('FollowsService', () => {
 	it('should unfollow user successfully', async () => {
 		const result = await service.unfollowUser('user-1', 'user-2');
 		expect(result).toBe(true);
-		expect(userFollowRepo.delete).toHaveBeenCalledWith({ followerId: 'user-1', followingId: 'user-2' });
+		expect(userFollowRepo.delete).toHaveBeenCalledWith({
+			followerId: 'user-1',
+			followingId: 'user-2',
+		});
 	});
 
 	it('should follow category successfully', async () => {
@@ -84,4 +90,3 @@ describe('FollowsService', () => {
 		expect(categoryFollowRepo.save).toHaveBeenCalled();
 	});
 });
-

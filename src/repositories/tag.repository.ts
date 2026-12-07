@@ -58,11 +58,9 @@ export class TagRepository
 			.createQueryBuilder()
 			.update(Tag)
 			.set({
-				usageCount: () =>
-					`GREATEST(0, "usageCount" - ${Math.max(1, step)})`,
+				usageCount: () => `GREATEST(0, "usageCount" - ${Math.max(1, step)})`,
 			})
 			.where('id = :id', { id })
 			.execute();
 	}
 }
-

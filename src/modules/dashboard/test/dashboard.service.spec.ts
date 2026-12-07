@@ -46,7 +46,10 @@ describe('DashboardService', () => {
 	});
 
 	it('should return author stats for non-admin user', async () => {
-		const stats = await service.getStats({ id: 'author-1', role: USER_ROLE.AUTHOR });
+		const stats = await service.getStats({
+			id: 'author-1',
+			role: USER_ROLE.AUTHOR,
+		});
 
 		expect(stats).toBeDefined();
 		expect(stats.totalPosts).toBe(10);
@@ -56,7 +59,10 @@ describe('DashboardService', () => {
 	});
 
 	it('should return admin stats for admin user', async () => {
-		const stats = await service.getStats({ id: 'admin-1', role: USER_ROLE.ADMIN });
+		const stats = await service.getStats({
+			id: 'admin-1',
+			role: USER_ROLE.ADMIN,
+		});
 
 		expect(stats).toBeDefined();
 		expect(stats).toHaveProperty('totalUsers', 50);
@@ -65,4 +71,3 @@ describe('DashboardService', () => {
 		expect(stats.totalViews).toBe(150);
 	});
 });
-

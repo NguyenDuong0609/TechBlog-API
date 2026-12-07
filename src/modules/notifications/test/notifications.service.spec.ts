@@ -1,6 +1,8 @@
-import { NotificationsService, NOTIFICATIONS_CACHE_NAMESPACE } from '../services/notifications.service';
+import {
+	NotificationsService,
+	NOTIFICATIONS_CACHE_NAMESPACE,
+} from '../services/notifications.service';
 import { NotificationType } from '@common/enums';
-import { Notification } from '../entities/notification.entity';
 
 describe('NotificationsService', () => {
 	let service: NotificationsService;
@@ -95,9 +97,14 @@ describe('NotificationsService', () => {
 		expect(socketService.emitToUser).toHaveBeenCalledWith(
 			'user-1',
 			'new_notification',
-			expect.objectContaining({ id: 'notif-1', type: NotificationType.NEW_COMMENT }),
+			expect.objectContaining({
+				id: 'notif-1',
+				type: NotificationType.NEW_COMMENT,
+			}),
 		);
-		expect(cache.invalidate).toHaveBeenCalledWith(NOTIFICATIONS_CACHE_NAMESPACE);
+		expect(cache.invalidate).toHaveBeenCalledWith(
+			NOTIFICATIONS_CACHE_NAMESPACE,
+		);
 	});
 
 	it('should return unread count with cache support', async () => {
@@ -109,23 +116,30 @@ describe('NotificationsService', () => {
 	it('should mark notification as read and invalidate cache', async () => {
 		const result = await service.markAsRead('notif-1', 'user-1');
 		expect(result).toBe(true);
-		expect(notificationRepo.markAsRead).toHaveBeenCalledWith('notif-1', 'user-1');
-		expect(cache.invalidate).toHaveBeenCalledWith(NOTIFICATIONS_CACHE_NAMESPACE);
+		expect(notificationRepo.markAsRead).toHaveBeenCalledWith(
+			'notif-1',
+			'user-1',
+		);
+		expect(cache.invalidate).toHaveBeenCalledWith(
+			NOTIFICATIONS_CACHE_NAMESPACE,
+		);
 	});
 
 	it('should mark all notifications as read for a user', async () => {
 		await service.markAllAsRead('user-1');
 		expect(notificationRepo.markAllAsRead).toHaveBeenCalledWith('user-1');
-		expect(cache.invalidate).toHaveBeenCalledWith(NOTIFICATIONS_CACHE_NAMESPACE);
+		expect(cache.invalidate).toHaveBeenCalledWith(
+			NOTIFICATIONS_CACHE_NAMESPACE,
+		);
 	});
 
 	it('should batch create notifications, emit realtime, and only email eligible types', async () => {
 		const results = await service.createMany([
 			{
 				userId: 'user-1',
-				type: NotificationType.NEW_POST_FROM_FOLLOWING,
-				title: 'New Post',
-				message: 'Following posted',
+				type: NotificationType.REPLY,
+				title: 'New Reply',
+				message: 'Someone replied',
 			},
 			{
 				userId: 'user-2',
@@ -151,8 +165,12 @@ describe('NotificationsService', () => {
 	it('should clean up old read notifications and invalidate cache', async () => {
 		const deleted = await service.cleanupOldReadNotifications(30);
 		expect(deleted).toBe(4);
-		expect(notificationRepo.deleteOldReadNotifications).toHaveBeenCalledWith(30);
-		expect(cache.invalidate).toHaveBeenCalledWith(NOTIFICATIONS_CACHE_NAMESPACE);
+		expect(notificationRepo.deleteOldReadNotifications).toHaveBeenCalledWith(
+			30,
+		);
+		expect(cache.invalidate).toHaveBeenCalledWith(
+			NOTIFICATIONS_CACHE_NAMESPACE,
+		);
 	});
 
 	it('should prevent disabling mandatory in-app notifications and honor user preferences + unsubscribe token', async () => {
@@ -199,4 +217,3 @@ describe('NotificationsService', () => {
 		);
 	});
 });
-

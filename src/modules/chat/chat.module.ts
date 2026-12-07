@@ -17,4 +17,3 @@ import { NotificationsModule } from '../notifications/notifications.module';
 	exports: [ChatService],
 })
 export class ChatModule {}
-

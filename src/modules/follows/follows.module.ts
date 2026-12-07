@@ -16,4 +16,3 @@ import { FollowsController } from './controllers/follows.controller';
 	exports: [FollowsService],
 })
 export class FollowsModule {}
-

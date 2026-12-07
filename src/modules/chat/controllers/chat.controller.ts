@@ -41,7 +41,9 @@ export class ChatController {
 	}
 
 	@Post('conversations')
-	@ApiOperation({ summary: 'Find or create 1-on-1 conversation with target participant' })
+	@ApiOperation({
+		summary: 'Find or create 1-on-1 conversation with target participant',
+	})
 	async createConversation(
 		@Body() dto: CreateConversationDto,
 		@Req() request: RequestWithUser,
@@ -86,4 +88,3 @@ export class ChatController {
 		return { success: true };
 	}
 }
-

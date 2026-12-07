@@ -1,6 +1,5 @@
 import {
 	BadRequestException,
-	ConflictException,
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
@@ -48,7 +47,10 @@ export class FollowsService {
 		return true;
 	}
 
-	async unfollowUser(followerId: string, followingId: string): Promise<boolean> {
+	async unfollowUser(
+		followerId: string,
+		followingId: string,
+	): Promise<boolean> {
 		await this.userFollowRepo.delete({ followerId, followingId });
 		return true;
 	}
@@ -196,4 +198,3 @@ export class FollowsService {
 		return follows.map((f) => f.userId);
 	}
 }
-

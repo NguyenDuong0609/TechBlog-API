@@ -1,5 +1,12 @@
 import { BaseEntity } from '@modules/shared/base/base.entity';
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import {
+	Column,
+	Entity,
+	Index,
+	JoinColumn,
+	ManyToOne,
+	OneToMany,
+} from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { SeriesPost } from './series-post.entity';
 
@@ -34,4 +41,3 @@ export class Series extends BaseEntity {
 	})
 	seriesPosts: SeriesPost[];
 }
-

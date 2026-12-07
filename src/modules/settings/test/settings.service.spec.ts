@@ -72,4 +72,3 @@ describe('SettingsService', () => {
 		expect(cache.invalidate).toHaveBeenCalledWith('settings');
 	});
 });
-

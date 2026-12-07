@@ -17,4 +17,3 @@ describe('reading-time.util', () => {
 		expect(calculateReadingTime(content)).toBe(1);
 	});
 });
-

@@ -8,7 +8,9 @@ describe('TagsService', () => {
 
 	beforeEach(async () => {
 		mockRepo = {
-			create: jest.fn().mockImplementation((dto) => Promise.resolve({ id: 'tag-1', ...dto })),
+			create: jest
+				.fn()
+				.mockImplementation((dto) => Promise.resolve({ id: 'tag-1', ...dto })),
 			findOneById: jest.fn(),
 			findBySlug: jest.fn(),
 			findByName: jest.fn(),
@@ -33,7 +35,12 @@ describe('TagsService', () => {
 	});
 
 	it('should return existing tag in findOrCreate without creating duplicate', async () => {
-		const existing = { id: 'tag-1', name: 'Docker', slug: 'docker', usageCount: 5 };
+		const existing = {
+			id: 'tag-1',
+			name: 'Docker',
+			slug: 'docker',
+			usageCount: 5,
+		};
 		mockRepo.findByName.mockResolvedValue(existing);
 
 		const result = await service.findOrCreate('Docker');
@@ -60,4 +67,3 @@ describe('TagsService', () => {
 		await expect(service.remove('tag-1')).rejects.toThrow(BadRequestException);
 	});
 });
-

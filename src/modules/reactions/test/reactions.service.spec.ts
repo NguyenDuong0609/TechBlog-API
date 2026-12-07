@@ -28,7 +28,10 @@ describe('ReactionsService', () => {
 		};
 
 		postRepo = {
-			findOne: jest.fn(async () => ({ id: 'post-1', reactionCount: currentCount })),
+			findOne: jest.fn(async () => ({
+				id: 'post-1',
+				reactionCount: currentCount,
+			})),
 			increment: jest.fn(async () => {
 				currentCount += 1;
 			}),
@@ -65,9 +68,9 @@ describe('ReactionsService', () => {
 
 	it('should throw NotFoundException if post not found', async () => {
 		postRepo.findOne.mockResolvedValueOnce(null);
-		await expect(service.toggleReaction('nonexistent', 'user-1')).rejects.toThrow(
-			NotFoundException,
-		);
+		await expect(
+			service.toggleReaction('nonexistent', 'user-1'),
+		).rejects.toThrow(NotFoundException);
 	});
 
 	it('should add reaction when user has not reacted yet', async () => {
@@ -78,11 +81,19 @@ describe('ReactionsService', () => {
 		expect(result.reacted).toBe(true);
 		expect(result.reactionCount).toBe(6);
 		expect(insertMock).toHaveBeenCalled();
-		expect(postRepo.increment).toHaveBeenCalledWith({ id: 'post-1' }, 'reactionCount', 1);
+		expect(postRepo.increment).toHaveBeenCalledWith(
+			{ id: 'post-1' },
+			'reactionCount',
+			1,
+		);
 		expect(socketService.emitToPost).toHaveBeenCalledWith(
 			'post-1',
 			'reaction_updated',
-			expect.objectContaining({ postId: 'post-1', reacted: true, reactionCount: 6 }),
+			expect.objectContaining({
+				postId: 'post-1',
+				reacted: true,
+				reactionCount: 6,
+			}),
 		);
 	});
 
@@ -102,7 +113,11 @@ describe('ReactionsService', () => {
 		expect(socketService.emitToPost).toHaveBeenCalledWith(
 			'post-1',
 			'reaction_updated',
-			expect.objectContaining({ postId: 'post-1', reacted: false, reactionCount: 4 }),
+			expect.objectContaining({
+				postId: 'post-1',
+				reacted: false,
+				reactionCount: 4,
+			}),
 		);
 	});
 
@@ -135,14 +150,22 @@ describe('ReactionsService', () => {
 					if (storedReaction) {
 						return { raw: [] };
 					}
-					storedReaction = { id: 'rx-1', postId: 'post-1', userId: 'user-1', type: 'like' };
+					storedReaction = {
+						id: 'rx-1',
+						postId: 'post-1',
+						userId: 'user-1',
+						type: 'like',
+					};
 					return { raw: [{ id: 'rx-1' }] };
 				}),
 			})),
 		};
 
 		const txPostRepo: any = {
-			findOne: jest.fn(async () => ({ id: 'post-1', reactionCount: currentCount })),
+			findOne: jest.fn(async () => ({
+				id: 'post-1',
+				reactionCount: currentCount,
+			})),
 			increment: jest.fn(async () => {
 				currentCount += 1;
 			}),
@@ -170,14 +193,18 @@ describe('ReactionsService', () => {
 			findOneBy: jest.fn(async () => storedReaction),
 			save: jest.fn(async () => {
 				if (storedReaction) {
-					const err: any = new Error('duplicate key value violates unique constraint');
+					const err: any = new Error(
+						'duplicate key value violates unique constraint',
+					);
 					err.code = '23505';
 					throw err;
 				}
 				// Simulate delay between check and insert
 				await new Promise((r) => setTimeout(r, 10));
 				if (storedReaction) {
-					const err: any = new Error('duplicate key value violates unique constraint');
+					const err: any = new Error(
+						'duplicate key value violates unique constraint',
+					);
 					err.code = '23505';
 					throw err;
 				}
@@ -196,4 +223,3 @@ describe('ReactionsService', () => {
 		expect(results[0].reactionCount).toBe(6);
 	});
 });
-

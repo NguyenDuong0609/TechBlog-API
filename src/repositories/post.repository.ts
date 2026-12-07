@@ -58,7 +58,7 @@ export class PostRepository
 		qb.skip(query.offset || 0).take(query.limit || 10);
 
 		const [items, count] = await qb.getManyAndCount();
-		return { items, count };
+		return { items: this.omitContent(items), count };
 	}
 
 	async findMyPosts(
@@ -89,7 +89,7 @@ export class PostRepository
 		qb.skip(query.offset || 0).take(query.limit || 10);
 
 		const [items, count] = await qb.getManyAndCount();
-		return { items, count };
+		return { items: this.omitContent(items), count };
 	}
 
 	async findAllAdmin(query: QueryPostDto): Promise<FindAllResponse<Post>> {
@@ -136,7 +136,7 @@ export class PostRepository
 		qb.skip(query.offset || 0).take(query.limit || 10);
 
 		const [items, count] = await qb.getManyAndCount();
-		return { items, count };
+		return { items: this.omitContent(items), count };
 	}
 
 	async countPending(): Promise<number> {
@@ -189,7 +189,14 @@ export class PostRepository
 			qb.orderBy('post.publishedAt', 'DESC');
 		}
 
-		return qb.take(limit).getMany();
+		return this.omitContent(await qb.take(limit).getMany());
+	}
+
+	private omitContent<T extends Post>(items: T[]): T[] {
+		for (const item of items) {
+			delete (item as Partial<Post>).content;
+		}
+		return items;
 	}
 
 	async incrementView(id: string, step = 1): Promise<void> {
@@ -258,7 +265,7 @@ export class PostRepository
 		}
 		if (query.search) {
 			qb.andWhere(
-				'(LOWER(post.title) LIKE LOWER(:search) OR LOWER(post.excerpt) LIKE LOWER(:search) OR LOWER(post.content::text) LIKE LOWER(:search))',
+				'(LOWER(post.title) LIKE LOWER(:search) OR LOWER(post.excerpt) LIKE LOWER(:search) OR LOWER(post.metaTitle) LIKE LOWER(:search) OR LOWER(post.metaDescription) LIKE LOWER(:search))',
 				{ search: `%${query.search.trim()}%` },
 			);
 		}

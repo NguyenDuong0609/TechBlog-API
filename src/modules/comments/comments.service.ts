@@ -17,8 +17,10 @@ import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
 import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.builder';
 import { instanceToPlain } from 'class-transformer';
 import { SocketService } from '../socket/services/socket.service';
+import { POSTS_CACHE_NAMESPACE } from '../shared/base/cache/cache-namespaces';
 import { NotificationsService } from '../notifications/services/notifications.service';
 import { NotificationType, PostStatus } from '@common/enums';
+import { USER_ROLE } from '@modules/user-roles/entities/user-role.entity';
 import { sanitizePlainText } from '@common/utils';
 
 const COMMENTS_CACHE_NAMESPACE = 'comments';
@@ -41,6 +43,9 @@ export class CommentsService {
 		private readonly closureRepository: Repository<CommentClosure>,
 		@InjectRepository(Post)
 		private readonly postRepository: Repository<Post>,
+		@Optional()
+		@InjectRepository(User)
+		private readonly userRepository?: Repository<User>,
 		@Optional() logger?: PinoLogger,
 		@Optional() private readonly cache?: AppCacheService,
 		@Optional() private readonly socketService?: SocketService,
@@ -132,6 +137,8 @@ export class CommentsService {
 		);
 
 		await this.cache?.invalidate(COMMENTS_CACHE_NAMESPACE);
+		// commentCount changed — keep post lists/details fresh
+		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
 		// Realtime broadcast to post room
 		const commentPayload = {
@@ -182,7 +189,99 @@ export class CommentsService {
 				.catch(() => {});
 		}
 
+		this.notifyMentions(
+			created,
+			createDto.content,
+			authorId,
+			postTitle,
+			postSlug,
+			new Set(
+				[parentAuthorId, postAuthorId].filter((id): id is string =>
+					Boolean(id),
+				),
+			),
+		).catch(() => {});
+
+		this.notifyAdminsOfComment(created, authorId, postTitle, postSlug).catch(
+			() => {},
+		);
+
 		return created;
+	}
+
+	private extractMentionedUsernames(content: string): string[] {
+		const matches = content.matchAll(/@([A-Za-z0-9_.-]{2,50})/g);
+		return Array.from(new Set(Array.from(matches, (m) => m[1].toLowerCase())));
+	}
+
+	private async notifyMentions(
+		comment: Comment,
+		rawContent: string,
+		authorId: string,
+		postTitle: string,
+		postSlug: string,
+		excludeUserIds: Set<string>,
+	): Promise<void> {
+		if (!this.notificationsService || !this.userRepository) return;
+
+		const usernames = this.extractMentionedUsernames(rawContent);
+		if (!usernames.length) return;
+
+		const mentionedUsers = await this.userRepository.find({
+			where: { username: In(usernames), isActive: true },
+			select: ['id', 'username'],
+		});
+
+		const targets = mentionedUsers.filter(
+			(u) => u.id !== authorId && !excludeUserIds.has(u.id),
+		);
+		if (!targets.length) return;
+
+		await this.notificationsService.createMany(
+			targets.map((user) => ({
+				type: NotificationType.MENTION,
+				title: 'Bạn được nhắc đến trong bình luận',
+				message: `Có người nhắc đến bạn trong bình luận trên "${postTitle}"`,
+				userId: user.id,
+				actorId: authorId,
+				data: {
+					postId: comment.postId,
+					postSlug,
+					commentId: comment.id,
+				},
+			})),
+		);
+	}
+
+	private async notifyAdminsOfComment(
+		comment: Comment,
+		actorId: string,
+		postTitle: string,
+		postSlug: string,
+	): Promise<void> {
+		if (!this.notificationsService || !this.userRepository) return;
+
+		const admins = await this.userRepository.find({
+			where: { isActive: true, role: { name: USER_ROLE.ADMIN } },
+			select: ['id'],
+		});
+		const adminIds = admins.map((a) => a.id).filter((id) => id !== actorId);
+		if (!adminIds.length) return;
+
+		await this.notificationsService.createMany(
+			adminIds.map((adminId) => ({
+				type: NotificationType.SYSTEM,
+				title: 'Bình luận mới cần kiểm duyệt',
+				message: `Bình luận mới trên "${postTitle}" đang chờ kiểm duyệt.`,
+				userId: adminId,
+				actorId,
+				data: {
+					postId: comment.postId,
+					postSlug,
+					commentId: comment.id,
+				},
+			})),
+		);
 	}
 
 	async getCommentTree(
@@ -263,7 +362,7 @@ export class CommentsService {
 		});
 
 		return closures
-			.filter((c) => c.ancestorId !== commentId)
+			.filter((c) => c.ancestorId !== commentId && !c.ancestor?.isHidden)
 			.map((c) => c.ancestor);
 	}
 
@@ -275,7 +374,7 @@ export class CommentsService {
 		});
 
 		return closures
-			.filter((c) => c.descendantId !== commentId)
+			.filter((c) => c.descendantId !== commentId && !c.descendant?.isHidden)
 			.map((c) => c.descendant);
 	}
 
@@ -320,6 +419,8 @@ export class CommentsService {
 		});
 
 		await this.cache?.invalidate(COMMENTS_CACHE_NAMESPACE);
+		// commentCount changed — keep post lists/details fresh
+		await this.cache?.invalidate(POSTS_CACHE_NAMESPACE);
 
 		this.socketService?.emitToPost(comment.postId, 'comment_deleted', {
 			commentId,
@@ -348,6 +449,14 @@ export class CommentsService {
 		comment.content = sanitizePlainText(content);
 		const saved = await this.commentRepository.save(comment);
 		await this.cache?.invalidate(COMMENTS_CACHE_NAMESPACE);
+
+		this.socketService?.emitToPost(comment.postId, 'comment_updated', {
+			commentId: comment.id,
+			postId: comment.postId,
+			content: saved.content,
+			updatedAt: saved.updatedAt,
+		});
+
 		return saved;
 	}
 

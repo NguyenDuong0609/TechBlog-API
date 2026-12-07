@@ -30,7 +30,9 @@ export class CollectionsService extends BaseServiceAbstract<Collection> {
 		super(collectionRepository);
 	}
 
-	override async create(createDto: DeepPartial<Collection>): Promise<Collection> {
+	override async create(
+		createDto: DeepPartial<Collection>,
+	): Promise<Collection> {
 		const created = await super.create(createDto);
 		await this.cache?.invalidate(COLLECTIONS_CACHE_NAMESPACE);
 		return created;
@@ -89,11 +91,7 @@ export class CollectionsService extends BaseServiceAbstract<Collection> {
 				relations: ['user'],
 			});
 			if (!collection) throw new NotFoundException('Collection not found');
-			if (
-				!collection.is_public &&
-				collection.user.id !== user.id &&
-				!isAdmin
-			) {
+			if (!collection.is_public && collection.user.id !== user.id && !isAdmin) {
 				throw new ForbiddenException('You cannot access this collection');
 			}
 			return collection;

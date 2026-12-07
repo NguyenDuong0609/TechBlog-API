@@ -6,7 +6,7 @@ import {
 	NotFoundException,
 	Optional,
 } from '@nestjs/common';
-import { DeepPartial, EntityManager, FindManyOptions } from 'typeorm';
+import { EntityManager, FindManyOptions } from 'typeorm';
 import { BaseServiceAbstract } from 'src/services/base/base.abstract.service';
 import { Tag } from '../entities/tag.entity';
 import { TagsRepositoryInterface } from '../interfaces/tags.interface';
@@ -14,7 +14,7 @@ import { CreateTagDto } from '../dto/create-tag.dto';
 import { UpdateTagDto } from '../dto/update-tag.dto';
 import { AppCacheService } from '@modules/shared/base/cache/app-cache.service';
 import { AppCacheKeyBuilder } from '@modules/shared/base/cache/app-cache-key.builder';
-import { generateUniqueSlug, slugify } from '@common/utils';
+import { generateUniqueSlug } from '@common/utils';
 import { FindAllResponse } from 'src/types/common.type';
 
 export const TAGS_CACHE_NAMESPACE = 'tags';
@@ -222,7 +222,11 @@ export class TagsService extends BaseServiceAbstract<Tag> {
 		let slug = existing.slug;
 		if (updateDto.slug && updateDto.slug !== existing.slug) {
 			slug = await this.ensureUniqueSlug(updateDto.slug, id);
-		} else if (updateDto.name && updateDto.name !== existing.name && !updateDto.slug) {
+		} else if (
+			updateDto.name &&
+			updateDto.name !== existing.name &&
+			!updateDto.slug
+		) {
 			slug = await this.generateSlug(updateDto.name, id);
 		}
 
@@ -249,7 +253,11 @@ export class TagsService extends BaseServiceAbstract<Tag> {
 		let slug = existing.slug;
 		if (updateDto.slug && updateDto.slug !== existing.slug) {
 			slug = await this.ensureUniqueSlug(updateDto.slug, id);
-		} else if (updateDto.name && updateDto.name !== existing.name && !updateDto.slug) {
+		} else if (
+			updateDto.name &&
+			updateDto.name !== existing.name &&
+			!updateDto.slug
+		) {
 			slug = await this.generateSlug(updateDto.name, id);
 		}
 
@@ -304,7 +312,10 @@ export class TagsService extends BaseServiceAbstract<Tag> {
 		await this.cache?.invalidate(TAGS_CACHE_NAMESPACE);
 	}
 
-	private async generateSlug(name: string, excludeId?: string): Promise<string> {
+	private async generateSlug(
+		name: string,
+		excludeId?: string,
+	): Promise<string> {
 		return generateUniqueSlug(name, (s) =>
 			this.tagRepository.checkSlugExists(s, excludeId),
 		);
@@ -321,4 +332,3 @@ export class TagsService extends BaseServiceAbstract<Tag> {
 		return slug;
 	}
 }
-

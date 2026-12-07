@@ -3,7 +3,8 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateRootCommentDto {
 	@ApiProperty({
-		example: 'This is a great technical article! Very detailed explanation of NestJS and Redis.',
+		example:
+			'This is a great technical article! Very detailed explanation of NestJS and Redis.',
 		description: 'Comment content',
 	})
 	@IsString()

@@ -4,4 +4,3 @@ export enum PostLevel {
 	LAB = 'lab',
 	ADVANCED = 'advanced',
 }
-

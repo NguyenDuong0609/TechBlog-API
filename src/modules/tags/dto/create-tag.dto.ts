@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+	IsNotEmpty,
+	IsOptional,
+	IsString,
+	MaxLength,
+	MinLength,
+} from 'class-validator';
 
 export class CreateTagDto {
 	@ApiProperty({
@@ -24,4 +30,3 @@ export class CreateTagDto {
 	@MaxLength(100)
 	slug?: string;
 }
-

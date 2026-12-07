@@ -69,29 +69,56 @@ export class ChatService {
 	async getMyConversations(userId: string) {
 		const conversations = await this.convRepo
 			.createQueryBuilder('conv')
-			.innerJoin('conv.participants', 'filterUser', 'filterUser.id = :userId', { userId })
+			.innerJoin('conv.participants', 'filterUser', 'filterUser.id = :userId', {
+				userId,
+			})
 			.leftJoinAndSelect('conv.participants', 'participants')
 			.orderBy('conv.lastMessageAt', 'DESC', 'NULLS LAST')
 			.addOrderBy('conv.created_at', 'DESC')
 			.getMany();
 
-		const result = [];
-		for (const conv of conversations) {
+		const conversationIds = conversations.map((conv) => conv.id);
+		const [lastMessages, unreadRows] = conversationIds.length
+			? await Promise.all([
+					this.messageRepo
+						.createQueryBuilder('msg')
+						.distinctOn(['msg.conversationId'])
+						.where('msg.conversationId IN (:...conversationIds)', {
+							conversationIds,
+						})
+						.orderBy('msg.conversationId')
+						.addOrderBy('msg.created_at', 'DESC')
+						.getMany(),
+					this.messageRepo
+						.createQueryBuilder('msg')
+						.select('msg.conversationId', 'conversationId')
+						.addSelect('COUNT(*)', 'unreadCount')
+						.where('msg.conversationId IN (:...conversationIds)', {
+							conversationIds,
+						})
+						.andWhere('msg.senderId != :userId', { userId })
+						.andWhere('msg.isRead = false')
+						.groupBy('msg.conversationId')
+						.getRawMany<{ conversationId: string; unreadCount: string }>(),
+				])
+			: [[], []];
+
+		const lastMessageByConv = new Map(
+			lastMessages.map((msg) => [msg.conversationId, msg]),
+		);
+		const unreadByConv = new Map(
+			unreadRows.map((row) => [
+				row.conversationId,
+				parseInt(row.unreadCount, 10),
+			]),
+		);
+
+		return conversations.map((conv) => {
 			const otherParticipant = conv.participants.find((p) => p.id !== userId);
+			const lastMessage = lastMessageByConv.get(conv.id);
+			const unreadCount = unreadByConv.get(conv.id) ?? 0;
 
-			const lastMessage = await this.messageRepo.findOne({
-				where: { conversationId: conv.id },
-				order: { created_at: 'DESC' },
-			});
-
-			const unreadCount = await this.messageRepo
-				.createQueryBuilder('msg')
-				.where('msg.conversationId = :convId', { convId: conv.id })
-				.andWhere('msg.senderId != :userId', { userId })
-				.andWhere('msg.isRead = false')
-				.getCount();
-
-			result.push({
+			return {
 				id: conv.id,
 				lastMessageAt: conv.lastMessageAt,
 				createdAt: conv.created_at,
@@ -112,10 +139,8 @@ export class ChatService {
 						}
 					: null,
 				unreadCount,
-			});
-		}
-
-		return result;
+			};
+		});
 	}
 
 	async getMessages(
@@ -185,7 +210,11 @@ export class ChatService {
 		};
 
 		// Realtime emit to conversation room
-		this.socketService?.emitToConversation(conversationId, 'new_message', payload);
+		this.socketService?.emitToConversation(
+			conversationId,
+			'new_message',
+			payload,
+		);
 
 		// Notify other participant
 		const recipient = conversation.participants.find((p) => p.id !== senderId);
@@ -194,7 +223,8 @@ export class ChatService {
 				?.create({
 					type: NotificationType.NEW_MESSAGE,
 					title: `Tin nhắn mới từ ${sender?.fullName || 'Người dùng'}`,
-					message: content.length > 60 ? `${content.substring(0, 60)}...` : content,
+					message:
+						content.length > 60 ? `${content.substring(0, 60)}...` : content,
 					userId: recipient.id,
 					actorId: senderId,
 					data: { conversationId, messageId: saved.id },
@@ -236,10 +266,11 @@ export class ChatService {
 
 		const isMember = conversation.participants.some((p) => p.id === userId);
 		if (!isMember) {
-			throw new ForbiddenException('You are not a participant in this conversation');
+			throw new ForbiddenException(
+				'You are not a participant in this conversation',
+			);
 		}
 
 		return conversation;
 	}
 }
-

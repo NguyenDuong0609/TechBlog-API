@@ -21,4 +21,3 @@ export class UserFollow extends BaseEntity {
 	@JoinColumn({ name: 'followingId' })
 	following: User;
 }
-

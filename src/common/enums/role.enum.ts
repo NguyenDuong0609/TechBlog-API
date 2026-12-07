@@ -4,4 +4,3 @@ export enum Role {
 	USER = 'User',
 	TEAM_LEADER = 'TeamLeader',
 }
-
