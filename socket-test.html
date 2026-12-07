@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Socket.IO Test - Blog Technical</title>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; margin: 0; padding: 16px; }
+  h1 { font-size: 18px; color: #4ec9b0; }
+  .panel { background: #252526; border: 1px solid #3c3c3c; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+  label { display: block; margin: 8px 0 4px; color: #9cdcfe; font-size: 12px; }
+  input, select { width: 100%; padding: 6px; background: #3c3c3c; border: 1px solid #555; color: #d4d4d4; border-radius: 4px; font-family: monospace; }
+  button { padding: 6px 14px; margin: 4px 4px 4px 0; background: #0e639c; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-family: monospace; }
+  button:hover { background: #1177bb; }
+  button.danger { background: #a1260d; }
+  button.success { background: #388a34; }
+  #status { padding: 8px; border-radius: 4px; margin: 8px 0; font-weight: bold; }
+  #log { background: #000; border: 1px solid #3c3c3c; border-radius: 4px; height: 380px; overflow-y: auto; padding: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+  .evt { color: #4ec9b0; }
+  .err { color: #f48771; }
+  .sys { color: #808080; }
+  .row { display: flex; gap: 8px; }
+  .row > div { flex: 1; }
+  small { color: #808080; }
+</style>
+</head>
+<body>
+<h1>Socket.IO Test — ws://localhost:3000</h1>
+
+<div class="panel">
+  <label>Access Token (JWT access_token từ /auth/sign-in)</label>
+  <input id="token" placeholder="eyJhbGciOi... (để trống = anonymous)">
+  <div>
+    <button class="success" onclick="connect()">Connect</button>
+    <button class="danger" onclick="disconnect()">Disconnect</button>
+    <span id="connState" style="margin-left:8px">● disconnected</span>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <div>
+      <label>Post ID (cho join_post_room / typing)</label>
+      <input id="postId" placeholder="uuid của bài PUBLISHED">
+    </div>
+    <div>
+      <label>Conversation ID (cho join_conversation / typing)</label>
+      <input id="convId" placeholder="uuid conversation">
+    </div>
+  </div>
+  <div>
+    <button onclick="emitJoinPost()">join_post_room</button>
+    <button onclick="emitLeavePost()">leave_post_room</button>
+    <button onclick="emitJoinConv()">join_conversation</button>
+    <button onclick="emitLeaveConv()">leave_conversation</button>
+    <button onclick="emitTyping(true)">typing: true</button>
+    <button onclick="emitTyping(false)">typing: false</button>
+  </div>
+  <small>typing sẽ gửi tới conversation nếu có convId, ngược lại gửi tới post room.</small>
+</div>
+
+<div id="log"></div>
+
+<script>
+let socket = null;
+const logEl = document.getElementById('log');
+const EVENTS = [
+  'connected', 'new_notification', 'new_message', 'new_comment',
+  'comment_updated', 'comment_deleted', 'comment_hidden', 'comment_unhidden',
+  'reaction_updated', 'user_typing',
+  'joined_post_room', 'left_post_room', 'joined_conversation', 'left_conversation'
+];
+
+function log(msg, cls = 'evt') {
+  const t = new Date().toLocaleTimeString('vi-VN', { hour12: false }) + '.' + String(Date.now() % 1000).padStart(3, '0');
+  const div = document.createElement('div');
+  div.className = cls;
+  div.textContent = `[${t}] ${msg}`;
+  logEl.appendChild(div);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function connect() {
+  if (socket) { log('Already connected — disconnect first', 'err'); return; }
+  const token = document.getElementById('token').value.trim();
+  const auth = token ? { token: token.startsWith('Bearer ') ? token.slice(7) : token } : {};
+  socket = io('http://localhost:3000', { auth, transports: ['websocket', 'polling'] });
+
+  socket.on('connect', () => log(`socket.connect id=${socket.id}`, 'sys'));
+  socket.on('disconnect', (r) => log(`socket.disconnect reason=${r}`, 'err'));
+  socket.on('connect_error', (e) => log(`connect_error: ${e.message}`, 'err'));
+
+  EVENTS.forEach(ev => {
+    socket.on(ev, (...args) => {
+      log(`◀ ${ev}: ${JSON.stringify(args.length === 1 ? args[0] : args)}`);
+    });
+  });
+  // bắt mọi event khác không nằm trong list
+  socket.onAny((ev, ...args) => {
+    if (!EVENTS.includes(ev)) log(`◀ ${ev}: ${JSON.stringify(args.length === 1 ? args[0] : args)}`);
+  });
+
+  document.getElementById('connState').textContent = '● connecting...';
+  document.getElementById('connState').style.color = '#e2c08d';
+}
+
+function disconnect() {
+  if (socket) { socket.disconnect(); socket = null; }
+  document.getElementById('connState').textContent = '● disconnected';
+  document.getElementById('connState').style.color = '#f48771';
+}
+
+function needSocket() {
+  if (!socket) { log('Not connected!', 'err'); return false; }
+  return true;
+}
+function emitJoinPost() {
+  if (!needSocket()) return;
+  const postId = document.getElementById('postId').value.trim();
+  if (!postId) { log('postId empty', 'err'); return; }
+  socket.emit('join_post_room', { postId }, (ack) => log(`ack join_post_room: ${JSON.stringify(ack)}`, 'sys'));
+  log(`▶ join_post_room {postId: ${postId}}`, 'sys');
+}
+function emitLeavePost() {
+  if (!needSocket()) return;
+  const postId = document.getElementById('postId').value.trim();
+  socket.emit('leave_post_room', { postId });
+  log(`▶ leave_post_room {postId: ${postId}}`, 'sys');
+}
+function emitJoinConv() {
+  if (!needSocket()) return;
+  const conversationId = document.getElementById('convId').value.trim();
+  if (!conversationId) { log('convId empty', 'err'); return; }
+  socket.emit('join_conversation', { conversationId }, (ack) => log(`ack join_conversation: ${JSON.stringify(ack)}`, 'sys'));
+  log(`▶ join_conversation {conversationId: ${conversationId}}`, 'sys');
+}
+function emitLeaveConv() {
+  if (!needSocket()) return;
+  const conversationId = document.getElementById('convId').value.trim();
+  socket.emit('leave_conversation', { conversationId });
+  log(`▶ leave_conversation {conversationId: ${conversationId}}`, 'sys');
+}
+function emitTyping(isTyping) {
+  if (!needSocket()) return;
+  const conversationId = document.getElementById('convId').value.trim();
+  const postId = document.getElementById('postId').value.trim();
+  const payload = { isTyping };
+  if (conversationId) payload.conversationId = conversationId;
+  else if (postId) payload.postId = postId;
+  else { log('Need convId or postId', 'err'); return; }
+  socket.emit('typing', payload);
+  log(`▶ typing ${JSON.stringify(payload)}`, 'sys');
+}
+</script>
+</body>
+</html>

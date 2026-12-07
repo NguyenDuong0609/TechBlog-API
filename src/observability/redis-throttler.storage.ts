@@ -137,6 +137,8 @@ export class RedisThrottlerOptionsFactory
 		return {
 			throttlers: [{ ttl: 60_000, limit: 120 }],
 			storage: this.storage,
+			// Rate limit chỉ áp dụng cho HTTP; WS messages auth bằng JWT trong handshake
+			skipIf: (context) => context.getType() !== 'http',
 		};
 	}
 

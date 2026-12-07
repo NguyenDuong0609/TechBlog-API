@@ -9,12 +9,14 @@ import { AuditLogModule } from 'src/observability/audit-log.module';
 import { QueueModule } from '../queue/queue.module';
 import { QueueService } from '../queue/queue.service';
 import { User } from '../users/entities/user.entity';
+import { SocketModule } from '../socket/socket.module';
 
 @Module({
 	imports: [
 		TypeOrmModule.forFeature([Notification, NotificationPreference, User]),
 		AuditLogModule,
 		forwardRef(() => QueueModule),
+		forwardRef(() => SocketModule),
 	],
 	controllers: [NotificationsController],
 	providers: [

@@ -18,9 +18,10 @@ export class WsJwtGuard implements CanActivate {
 			client.handshake?.headers?.authorization ||
 			client.handshake?.query?.token;
 
-		const token = typeof rawToken === 'string'
-			? rawToken.replace(/^Bearer\s+/i, '')
-			: undefined;
+		const token =
+			typeof rawToken === 'string'
+				? rawToken.replace(/^Bearer\s+/i, '')
+				: undefined;
 
 		if (!token) {
 			throw new WsException('Unauthorized: Missing access token');
@@ -30,14 +31,13 @@ export class WsJwtGuard implements CanActivate {
 			const secret = this.configService.get<string>('jwt.accessTokenSecret');
 			const payload = await this.jwtService.verifyAsync(token, { secret });
 			client.user = {
-				id: payload.sub || payload.id,
+				id: payload.sub || payload.id || payload.user_id,
 				email: payload.email,
 				role: payload.role,
 			};
 			return true;
-		} catch (error) {
+		} catch {
 			throw new WsException('Unauthorized: Invalid or expired access token');
 		}
 	}
 }
-

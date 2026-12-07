@@ -16,6 +16,8 @@ export class CsrfGuard implements CanActivate {
 	constructor(private readonly config: ConfigService) {}
 
 	canActivate(context: ExecutionContext): boolean {
+		// CSRF chỉ áp dụng cho HTTP cookie-based requests; WS dùng JWT trong handshake
+		if (context.getType() !== 'http') return true;
 		const request = context.switchToHttp().getRequest<Request>();
 		if (SAFE_METHODS.has(request.method.toUpperCase())) return true;
 

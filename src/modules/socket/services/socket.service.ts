@@ -29,7 +29,11 @@ export class SocketService {
 		this.server.to(`post:${postId}`).emit(event, payload);
 	}
 
-	emitToConversation(conversationId: string, event: string, payload: any): void {
+	emitToConversation(
+		conversationId: string,
+		event: string,
+		payload: any,
+	): void {
 		if (!this.server) return;
 		this.server.to(`conversation:${conversationId}`).emit(event, payload);
 	}
@@ -62,4 +66,3 @@ export class SocketService {
 		return this.onlineUsers.size;
 	}
 }
-
