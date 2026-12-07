@@ -189,4 +189,3 @@ export class BlogCoreEntities1793000000000 implements MigrationInterface {
 		`);
 	}
 }
-

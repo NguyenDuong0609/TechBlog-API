@@ -1,14 +1,19 @@
 import AppDataSource from '../data-source';
 import { Post } from '../../modules/posts/entities/post.entity';
 import { Comment } from '../../modules/comments/entities/comment.entity';
-import { sanitizePlainText, sanitizeTipTapDoc } from '../../common/utils/sanitize.util';
+import {
+	sanitizePlainText,
+	sanitizeTipTapDoc,
+} from '../../common/utils/sanitize.util';
 
 const BATCH_SIZE = 100;
 
 async function main() {
 	const apply = process.argv.includes('--apply');
 	const dryRun = !apply;
-	console.log(`Running legacy content sanitizer (${dryRun ? 'DRY-RUN' : 'APPLY'})...`);
+	console.log(
+		`Running legacy content sanitizer (${dryRun ? 'DRY-RUN' : 'APPLY'})...`,
+	);
 
 	await AppDataSource.initialize();
 
@@ -101,4 +106,3 @@ main().catch((err) => {
 	console.error(err);
 	process.exit(1);
 });
-

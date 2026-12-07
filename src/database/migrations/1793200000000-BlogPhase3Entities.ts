@@ -81,7 +81,9 @@ export class BlogPhase3Entities1793200000000 implements MigrationInterface {
 	public async down(queryRunner: QueryRunner): Promise<void> {
 		await queryRunner.query(`DROP TABLE IF EXISTS "settings";`);
 		await queryRunner.query(`DROP TABLE IF EXISTS "chat_messages";`);
-		await queryRunner.query(`DROP TABLE IF EXISTS "conversation_participants";`);
+		await queryRunner.query(
+			`DROP TABLE IF EXISTS "conversation_participants";`,
+		);
 		await queryRunner.query(`DROP TABLE IF EXISTS "chat_conversations";`);
 	}
 }

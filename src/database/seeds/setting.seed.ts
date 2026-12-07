@@ -27,4 +27,3 @@ export async function seedSettings(dataSource: DataSource): Promise<void> {
 		}
 	}
 }
-

@@ -133,4 +133,3 @@ export class BlogPhase2Entities1793100000000 implements MigrationInterface {
 		`);
 	}
 }
-

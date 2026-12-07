@@ -77,4 +77,3 @@ export class PostContentJsonb1794000000000 implements MigrationInterface {
 		}
 	}
 }
-

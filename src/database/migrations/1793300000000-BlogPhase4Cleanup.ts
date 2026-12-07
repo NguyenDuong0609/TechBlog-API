@@ -15,7 +15,7 @@ export class BlogPhase4Cleanup1793300000000 implements MigrationInterface {
 		`);
 	}
 
-	public async down(queryRunner: QueryRunner): Promise<void> {
+	public async down(_queryRunner: QueryRunner): Promise<void> {
 		// No rollback needed for dropping legacy tables
 	}
 }

@@ -48,7 +48,10 @@ export async function seedUsers(dataSource: DataSource): Promise<void> {
 		} else {
 			// Ensure role and active status are correct
 			let updated = false;
-			if (item.role && (!existingUser.role || existingUser.role.id !== item.role.id)) {
+			if (
+				item.role &&
+				(!existingUser.role || existingUser.role.id !== item.role.id)
+			) {
 				existingUser.role = item.role;
 				updated = true;
 			}
@@ -66,4 +69,3 @@ export async function seedUsers(dataSource: DataSource): Promise<void> {
 		}
 	}
 }
-
