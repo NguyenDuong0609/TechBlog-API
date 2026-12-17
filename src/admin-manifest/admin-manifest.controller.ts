@@ -17,10 +17,27 @@ export class AdminManifestController {
 	@Header('Cache-Control', 'no-store')
 	@ApiOperation({ summary: 'List modules supported by this API' })
 	getManifest() {
-		const modules = ADMIN_MANIFEST_MODULES.filter(
-			({ key }) =>
-				key !== 'comments' || this.config.get<boolean>('features.comments'),
-		);
+		const modules = ADMIN_MANIFEST_MODULES.filter(({ key }) => {
+			if (key === 'comments') {
+				return this.config.get<boolean>('features.comments');
+			}
+			if (key === 'topics') {
+				return this.config.get<boolean>('features.topics');
+			}
+			if (key === 'collections') {
+				return this.config.get<boolean>('features.collections');
+			}
+			if (key === 'flash-cards') {
+				return (
+					this.config.get<boolean>('features.flashCards') ||
+					this.config.get<boolean>('features.flashCardStates')
+				);
+			}
+			if (key === 'checkin') {
+				return this.config.get<boolean>('features.checkin');
+			}
+			return true;
+		});
 
 		return {
 			project: ADMIN_MANIFEST_PROJECT,

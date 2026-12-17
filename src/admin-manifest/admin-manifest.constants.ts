@@ -169,6 +169,76 @@ export const MODULE_CONTRACTS = {
 			{ method: 'PUT', path: '/api/v1/admin/settings/:key' },
 		],
 	},
+	'content-sources': {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/admin/content-sources' },
+			{ method: 'GET', path: '/api/v1/admin/content-sources/articles?offset=0&limit=1', paginated: true },
+		],
+	},
+	'flash-cards': {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/flash-cards-state?offset=0&limit=1', paginated: true },
+		],
+	},
+	topics: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/topics?offset=0&limit=1', paginated: true },
+		],
+	},
+	'content-quality': {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/admin/posts?offset=0&limit=1', paginated: true },
+		],
+	},
+	seo: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/admin/posts?offset=0&limit=1', paginated: true },
+		],
+	},
+	notifications: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/notifications?offset=0&limit=1', paginated: true },
+			{ method: 'GET', path: '/api/v1/notifications/unread-count' },
+			{ method: 'GET', path: '/api/v1/notifications/preferences' },
+		],
+	},
+	audit: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/admin/audit/events?limit=50&offset=0', paginated: true },
+		],
+	},
+	chat: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/chat/conversations' },
+		],
+	},
+	collections: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/collections?offset=0&limit=1', paginated: true },
+		],
+	},
+	checkin: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/checkin/status' },
+			{ method: 'GET', path: '/api/v1/checkin/stats' },
+		],
+	},
+	follows: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/users/me/following?offset=0&limit=1', paginated: true },
+			{ method: 'GET', path: '/api/v1/users/me/followed-categories' },
+		],
+	},
+	media: {
+		endpoints: [
+			{ method: 'POST', path: '/api/v1/media/upload' },
+		],
+	},
+	queues: {
+		endpoints: [
+			{ method: 'GET', path: '/api/v1/admin/queues/email-queue/status' },
+		],
+	},
 } as const satisfies Record<string, AdminManifestModuleContract>;
 
 export const ADMIN_MANIFEST_MODULES = Object.entries(MODULE_CONTRACTS).map(
